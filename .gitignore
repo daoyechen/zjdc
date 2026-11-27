@@ -1,0 +1,28 @@
+# 流水层与不入库边界
+
+.DS_Store
+*.pyc
+__pycache__/
+.venv*/
+
+# 物料层：整层不入库，只放行 README 与两个台账目录
+10_material/*
+!10_material/README.md
+!10_material/12_screening
+!10_material/15_catalog
+
+# 未完工任务
+20_process/*
+!20_process/README.md
+
+# 派发层：包不入库，只放行 README
+30_dispatch/*
+!30_dispatch/README.md
+
+# 回传：原始包不入库；验收报告（49）显式跟踪
+40_return/41_return_tmp/*
+!40_return/41_return_tmp/README.md
+
+# 归档
+.archive/*
+!.archive/README.md
