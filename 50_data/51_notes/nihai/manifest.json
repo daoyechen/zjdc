@@ -1,0 +1,45 @@
+{
+ "layer": "L2",
+ "source": {
+  "name": "nihai-renji-corpus / data/entries.jsonl",
+  "book_filter": "06-zhenjiu",
+  "sha256": "adb6fb46418c53e6d465b4e8ea5ef2696340f131feaf8e054697b612e20c044b",
+  "license": "CC BY-NC-SA 4.0",
+  "path": "10_material/19_nas/04_配套语料/nihai-renji-corpus/data/entries.jsonl"
+ },
+ "anchor": {
+  "scope": "pian",
+  "method": "h2 主题映射",
+  "unit_level": "第二层 xue 待建"
+ },
+ "counts": {
+  "source_entries": 4825,
+  "attached": 4825,
+  "unmapped": 0
+ },
+ "per_h2": {
+  "手厥阴心包经": 87,
+  "手少阳三焦经": 163,
+  "足少阳胆经": 263,
+  "足厥阴肝经": 143,
+  "总论": 231,
+  "任脉": 221,
+  "督脉": 106,
+  "手太阴肺经": 146,
+  "手阳明大肠经": 125,
+  "十五络与奇经余论": 132,
+  "针法手法": 250,
+  "治症各论": 541,
+  "子午灵龟与理论收束": 456,
+  "临床实操": 517,
+  "易筋与收官": 213,
+  "足少阴肾经": 181,
+  "足阳明胃经": 291,
+  "足太阴脾经": 183,
+  "手少阴心经": 77,
+  "手太阳小肠经": 114,
+  "足太阳膀胱经": 385
+ },
+ "unmapped_h2": [],
+ "caveat": "篇级为粗锚：倪师按经络讲，不按原书篇题讲；穴位级锚需第二层。"
+}
