@@ -10,6 +10,7 @@
 输出：50_data/51_notes/nihai/{01_挂接表.csv, notes_pian.jsonl, manifest.json}
 """
 import argparse
+import collections
 import csv
 import hashlib
 import json
@@ -65,11 +66,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--entries", required=True)
     ap.add_argument("--catalog", required=True, help="01_篇目表.csv")
+    ap.add_argument("--xue", required=True, help="04_穴表.csv")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
 
     cat = {r["篇号"]: r for r in csv.DictReader(open(a.catalog, encoding="utf-8-sig"))}
+    # 穴表：写法 -> [(标准名, 经, 篇号)]；单字残体不作锚；多候选 = 歧义
+    xue_map = {}
+    for r in csv.DictReader(open(a.xue, encoding="utf-8-sig")):
+        trip = (r["穴名"], r["经"], r["篇号"])
+        for key in [r["穴名"]] + ([r["正文写法"]] if len(r["正文写法"]) >= 2 and not r["正文写法"].startswith("（") else []):
+            lst = xue_map.setdefault(key, [])
+            if trip not in lst:
+                lst.append(trip)
+    xue_names = sorted(xue_map, key=len, reverse=True)
     titles = {k: v["篇题"] for k, v in cat.items()}
     juan = {k: v["卷"] for k, v in cat.items()}
 
@@ -86,6 +97,24 @@ def main():
             continue
         counts[h2] = counts.get(h2, 0) + 1
         url = f"https://www.bilibili.com/video/{r['bvid']}?t={secs(r['t_hms'])}"
+        q = r["quote"]
+        hits, consumed = [], []
+        for nm in xue_names:  # 先长后短；短名不得落在已命中的长名跨度内
+            start = 0
+            while True:
+                i = q.find(nm, start)
+                if i < 0:
+                    break
+                if any(not (i + len(nm) <= a or i >= b) for a, b in consumed):
+                    start = i + 1
+                    continue
+                consumed.append((i, i + len(nm)))
+                cands = xue_map[nm]
+                entry = {"name": cands[0][0], "jing": cands[0][1], "pian_id": cands[0][2]}
+                if len({c[0] for c in cands}) > 1:
+                    entry["ambiguous"] = sorted({c[0] for c in cands})
+                hits.append(entry)
+                break
         notes.append(
             {
                 "note_id": f"nh-{i:05d}",
@@ -103,6 +132,7 @@ def main():
                     "url": url,
                     "source_file": r.get("source_file", ""),
                 },
+                "xue": hits,
                 "license": "CC BY-NC-SA 4.0（倪海厦人纪语料库）",
             }
         )
@@ -119,6 +149,18 @@ def main():
                     continue
                 f.write(",".join('"' + str(x).replace('"', '""') + '"' for x in [h2, counts.get(h2, 0), p, juan[p], titles[p], why, conf]) + "\n")
 
+    xue_hits = [n for n in notes if n["xue"]]
+    xue_count = collections.Counter(x["name"] for n in xue_hits for x in n["xue"])
+    with open(os.path.join(a.out, "02_穴锚统计.csv"), "w", encoding="utf-8-sig", newline="") as f:
+        f.write("穴名,经,篇号,判语数\n")
+        for nm, c in xue_count.most_common():
+            cands = xue_map[nm]
+            label = nm
+            if len({c[0] for c in cands}) > 1:
+                label = nm + "（歧义：" + "/".join(sorted({c[0] for c in cands})) + "）"
+            std, jing, pid = cands[0]
+            f.write(",".join('"' + str(x).replace('"', '""') + '"' for x in [label, jing, pid, c]) + "\n")
+
     src_sha = sha256(a.entries)
     manifest = {
         "layer": "L2",
@@ -129,7 +171,8 @@ def main():
             "license": "CC BY-NC-SA 4.0",
             "path": "10_material/19_nas/04_配套语料/nihai-renji-corpus/data/entries.jsonl",
         },
-        "anchor": {"scope": "pian", "method": "h2 主题映射", "unit_level": "第二层 xue 待建"},
+        "anchor": {"scope": "pian", "method": "h2 主题映射", "xue_layer": "字面命中（置信=中，未核语义；水分/命门/气海等常见词穴名可能误挂）"},
+        "xue": {"notes_with_xue": len(xue_hits), "distinct_xue": len(xue_count)},
         "counts": {"source_entries": len(rows), "attached": len(notes), "unmapped": len(rows) - len(notes)},
         "per_h2": counts,
         "unmapped_h2": sorted(unmapped),

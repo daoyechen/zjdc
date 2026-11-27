@@ -10,7 +10,11 @@
  "anchor": {
   "scope": "pian",
   "method": "h2 主题映射",
-  "unit_level": "第二层 xue 待建"
+  "xue_layer": "字面命中（置信=中，未核语义；水分/命门/气海等常见词穴名可能误挂）"
+ },
+ "xue": {
+  "notes_with_xue": 913,
+  "distinct_xue": 284
  },
  "counts": {
   "source_entries": 4825,
