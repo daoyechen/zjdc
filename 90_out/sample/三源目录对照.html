@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三源目录对照 · 针灸大成</title>
+<style>
+:root{--bg:#f7f4ee;--paper:#fffdf8;--line:#e3dac9;--ink:#26221d;--dim:#7c7365;--accent:#8a6d3b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.7 -apple-system,"PingFang SC",sans-serif}
+header{position:sticky;top:0;background:rgba(247,244,238,.97);border-bottom:1px solid var(--line);padding:10px 18px;z-index:5}
+h1{margin:0 0 2px;font-size:16px;letter-spacing:1px}
+.hint{color:var(--dim);font-size:12px}
+.tabs{display:flex;gap:6px;margin-top:8px}
+.tab{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 12px;font-size:12px;cursor:pointer}
+.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{padding:16px 18px 60px}
+table{border-collapse:collapse;width:100%;background:var(--paper);border:1px solid var(--line)}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;font-size:13px}
+th{background:#f1eadc;font-weight:600;font-size:12px;color:#5f5850;position:sticky;top:86px}
+td.c{text-align:center;white-space:nowrap}
+tr.same td:nth-child(2){color:#2e7d5b}
+tr.merge td:nth-child(5){color:#b7791f}
+tr.v3miss td:nth-child(5){color:#b04a3e}
+tr.move td:nth-child(5){color:#5b6ea8}
+tr.v3only td:nth-child(5){color:#7c7365}
+.legend{font-size:12px;color:var(--dim);margin:0 0 10px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.s{background:#2e7d5b}.m{background:#b7791f}.r{background:#b04a3e}
+.wrap{display:none}.wrap.on{display:block}
+</style></head><body>
+<header>
+<h1>三源目录对照</h1>
+<div class="hint">v3＝电子本目次 292 篇（十卷）｜B1＝清抄本总目录 166 条（十卷）｜R03＝民国大中国本目次（十二卷，带叶码）。三源分卷不同，只能按篇题对齐。</div>
+<div class="tabs"><span class="tab on" data-t="a">卷级构成</span><span class="tab" data-t="b">卷一 篇级</span></div>
+</header>
+<main>
+<div class="wrap on" id="a">
+<p class="legend"><span class="dot s"></span>三源一致　<span class="dot m"></span>合并/分卷　<span class="dot r"></span>缺篇或归属变化</p>
+<table><thead><tr><th>卷</th><th>内容块</th><th>B1 条数</th><th>v3 篇数</th><th>R03 位置</th></tr></thead><tbody><tr><td>卷一</td><td>素问刺法类</td><td class='c'>19（含卷首二图）</td><td class='c'>26（含二图）</td><td>26</td></tr><tr><td>卷二</td><td>赋</td><td class='c'>10</td><td class='c'>10</td><td>10 赋 + 難經（卷一末移入）</td></tr><tr><td>卷三</td><td>歌诀＋策</td><td class='c'>18</td><td class='c'>24</td><td>18（分至卷四）</td></tr><tr><td>卷四</td><td>针具/尺寸图</td><td class='c'>14</td><td class='c'>25</td><td>分入卷五、卷六（尺寸图·针具·补泻）</td></tr><tr><td>卷五</td><td>子午流注／八法</td><td class='c'>20</td><td class='c'>29</td><td>卷七（流注·八法·八脉图）</td></tr><tr><td>卷六</td><td>脏腑图＋七经</td><td class='c'>4（只列大类）</td><td class='c'>27</td><td>卷八（脏腑图＋十二经穴歌起）</td></tr><tr><td>卷七</td><td>余经＋奇经</td><td class='c'>19</td><td class='c'>34</td><td>卷九（膀胱肾心包任督＋奇经＋募穴）</td></tr><tr><td>卷八</td><td>穴法＋症门</td><td class='c'>10（只列大类）</td><td class='c'>41</td><td>卷十（穴法图＋症门）</td></tr><tr><td>卷九</td><td>治症总要＋灸法</td><td class='c'>17</td><td class='c'>39</td><td>卷十一（症门续＋治症总要＋灸法）</td></tr><tr><td>卷十</td><td>按摩经</td><td class='c'>35</td><td class='c'>37</td><td>卷十二（按摩经）</td></tr></tbody></table>
+</div>
+<div class="wrap" id="b">
+<p class="legend">逐行对齐。B1 总目录把相邻篇合并成一题（如「刺熱刺瘧論」），R03 与 v3 都是分开的——这是「B1 目录粗、正文细」的直接证据。</p>
+<table><thead><tr><th>#</th><th>v3（电子本）</th><th>B1 总目录</th><th>R03 目次（叶码）</th><th>关系</th></tr></thead><tbody><tr class='v3miss'><td>1</td><td>仰人周身总穴图</td><td>仰人周身總穴圖</td><td>仰人周身總穴圖（一）</td><td class='c'>B1/R03有，v3无篇</td></tr><tr class='todo'><td>2</td><td>伏人周身总穴图</td><td>伏人周身總穴圖</td><td>伏人周身總穴圖（三）</td><td class='c'>同上</td></tr><tr class='same'><td>3</td><td>针道源流</td><td>鍼道源流</td><td>針道源流（三）</td><td class='c'>三源同</td></tr><tr class='v3only'><td>4</td><td>针灸直指</td><td>—</td><td>—</td><td class='c'>v3 门头，0 字；两影印本目录不列</td></tr><tr class='same'><td>5</td><td>针灸方宜始论</td><td>鍼灸方宜始論</td><td>針灸方宜始論（三）</td><td class='c'>三源同</td></tr><tr class='merge'><td>6</td><td>刺热论</td><td>刺熱刺瘧論</td><td>刺熱論（四）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>7</td><td>刺疟论</td><td>刺熱刺瘧論</td><td>刺瘧論（五）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>8</td><td>刺咳论</td><td>刺欬刺腰痛論</td><td>刺咳論（七）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>9</td><td>刺腰痛论</td><td>刺欬刺腰痛論</td><td>刺腰痛論（九）</td><td class='c'>B1 合并</td></tr><tr class='same'><td>10</td><td>奇病论</td><td>奇病論</td><td>奇病論（一〇）</td><td class='c'>三源同</td></tr><tr class='merge'><td>11</td><td>刺要论</td><td>刺要刺齊論</td><td>刺要論（一一）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>12</td><td>刺齐论</td><td>刺要刺齊論</td><td>刺齊論（一一）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>13</td><td>刺志论</td><td>刺志長刺節論</td><td>刺志論（一二）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>14</td><td>长刺节论</td><td>刺志長刺節論</td><td>長刺節論（一二）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>15</td><td>皮部论</td><td>皮部經絡骨空論</td><td>皮部論（一三）</td><td class='c'>B1 三合一</td></tr><tr class='merge'><td>16</td><td>经络论</td><td>皮部經絡骨空論</td><td>經絡論（一四）</td><td class='c'>B1 三合一</td></tr><tr class='merge'><td>17</td><td>骨空论</td><td>皮部經絡骨空論</td><td>骨空論（一四）</td><td class='c'>B1 三合一</td></tr><tr class='same'><td>18</td><td>刺水热穴论</td><td>刺水熱穴論</td><td>刺水熱穴論（一四）</td><td class='c'>三源同</td></tr><tr class='merge'><td>19</td><td>调经论</td><td>調經繆刺論</td><td>調經論（一五）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>20</td><td>缪刺论</td><td>調經繆刺論</td><td>繆刺論（一八）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>21</td><td>经刺论</td><td>經刺巨刺論</td><td>經刺論（二〇）</td><td class='c'>B1 合并</td></tr><tr class='merge'><td>22</td><td>巨刺论</td><td>經刺巨刺論</td><td>巨刺論（二一）</td><td class='c'>B1 合并</td></tr><tr class='same'><td>23</td><td>手足阴阳流注论</td><td>手足陰陽流注論</td><td>手足陰陽流注論（二一）</td><td class='c'>三源同</td></tr><tr class='same'><td>24</td><td>卫气行论</td><td>衛氣行論</td><td>衛氣行論（二一）</td><td class='c'>三源同</td></tr><tr class='same'><td>25</td><td>诊要经终论</td><td>診要經終論</td><td>診要經終論（二二）</td><td class='c'>三源同</td></tr><tr class='todo'><td>26</td><td>刺禁论</td><td>刺禁論</td><td>刺禁論（—）</td><td class='c'>叶码未清</td></tr><tr class='todo'><td>27</td><td>刺法论</td><td>刺法論</td><td>刺法論（—）</td><td class='c'>叶码未清</td></tr><tr class='move'><td>28</td><td>难经</td><td>難經</td><td>卷二：難經（二七）</td><td class='c'>R03 归卷二</td></tr></tbody></table>
+</div>
+</main>
+<script>
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+ document.querySelectorAll('.wrap').forEach(w=>w.classList.toggle('on',w.id===t.dataset.t));
+});
+</script></body></html>
