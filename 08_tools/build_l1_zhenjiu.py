@@ -213,8 +213,8 @@ def main():
         rows.append(
             [
                 pid,
-                rec["juan"],
-                rec["men"],
+                rec["juan"] or "",
+                rec["men"] or "",
                 seq[j],
                 rec["title"],
                 rec["note"],
@@ -226,7 +226,7 @@ def main():
         )
 
     with open(os.path.join(args.out, "01_篇目表.csv"), "w", encoding="utf-8-sig", newline="") as f:
-        f.write("篇号,卷,门,卷内序,篇题,篇注,段数,字数,PDF页,首句\n")
+        f.write("篇号,卷,目录路径末段,卷内序,篇题,篇注,段数,字数,PDF页,首句\n")
         for r in rows:
             f.write(",".join('"' + str(x).replace('"', '""') + '"' for x in r) + "\n")
 
