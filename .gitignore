@@ -19,6 +19,8 @@ __pycache__/
 30_dispatch/*
 !30_dispatch/README.md
 !30_dispatch/00_拆包清单.md
+!30_dispatch/*/
+30_dispatch/*/*
 !30_dispatch/*/TASK.md
 !30_dispatch/*/底本说明.md
 !30_dispatch/*/件名对照.csv
