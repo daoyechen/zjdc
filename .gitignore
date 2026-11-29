@@ -15,9 +15,14 @@ __pycache__/
 20_process/*
 !20_process/README.md
 
-# 派发层：包不入库，只放行 README
+# 派发层：包体（zip/input/回传）不入库；清单、任务书、说明入库
 30_dispatch/*
 !30_dispatch/README.md
+!30_dispatch/00_拆包清单.md
+!30_dispatch/*/TASK.md
+!30_dispatch/*/底本说明.md
+!30_dispatch/*/件名对照.csv
+!30_dispatch/*/参考样例_卷一.csv
 
 # 回传：原始包不入库；验收报告（49）显式跟踪
 40_return/41_return_tmp/*
