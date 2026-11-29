@@ -26,3 +26,6 @@ __pycache__/
 # 归档
 .archive/*
 !.archive/README.md
+
+# 通用技能快照不入库（方法以技能本身为准，快照会过时）
+00_base/skill_snapshot_*/
