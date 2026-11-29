@@ -13,6 +13,7 @@ python3 08_tools/build_diff_view.py \
   --pian 50_data/52_l1_assembly/zhenjiu/02_正文.json \
   --type 50_data/52_l1_assembly/zhenjiu/03_篇型表.csv \
   --m01secs 50_data/52_l1_assembly/zhenjiu/05_夏校本节.json \
+  --hh 50_data/52_l1_assembly/zhenjiu/07_人卫本索引.json \
   --ranges 50_data/51_notes/nihai/03_章节视频索引.csv \
   --r03 01_skeleton/R03页锚表.csv \
   --classes 01_skeleton/大类对照.csv \

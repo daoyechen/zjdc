@@ -213,11 +213,25 @@ def render(p, m01):
     return out, n_sub, n_add, n_formal
 
 
+def render_hh(p, rec):
+    """人卫本：diff / merged / none 三态。返回 (html, 改字, 增文, 形式, meta)。"""
+    plain = [f"<p>{esc(x)}</p>" for x in p["paras"]]
+    if not rec or rec.get("mode") == "none":
+        return plain + ['<div class="note">人卫本无对应篇。</div>'], 0, 0, 0, dict(mode="none")
+    if rec["mode"] == "merged":
+        meta = dict(mode="merged", no=rec["no"], title=rec["title"], chars=rec.get("chars", 0))
+        return plain + [f'<div class="note">人卫本并入第 {rec["no"]} 节「{esc(rec["title"])}」'
+                        f'（{rec.get("chars",0)} 字），未逐字对照。</div>'], 0, 0, 0, meta
+    h, ns, na, nf = render(p, dict(paras=rec["paras"]))[0:4]
+    return h, ns, na, nf, dict(mode="diff", no=rec["no"], title=rec["title"])
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pian", required=True)
     ap.add_argument("--type", required=True)
     ap.add_argument("--m01secs", required=True)
+    ap.add_argument("--hh", required=True, help="人卫本索引 07_人卫本索引.json")
     ap.add_argument("--ranges", required=True)
     ap.add_argument("--r03", required=True)
     ap.add_argument("--classes", required=True)
@@ -228,6 +242,7 @@ def main():
     typ = {r["篇号"]: r for r in csv.DictReader(open(a.type, encoding="utf-8-sig"))}
     secs = load_m01_secs(a.m01secs)
     m01 = map_m01(pian, secs)
+    hh = json.load(open(a.hh, encoding="utf-8"))["pian"]
 
     # 倪区间
     rg = defaultdict(list)
@@ -267,6 +282,7 @@ def main():
                 continue
             pid = p["pid"]
             htmlp, nsub, nadd, nformal = render(p, m01.get(pid))
+            hh_html, hh_sub, hh_add, hh_f, hh_meta = render_hh(p, hh.get(pid))
             if m01.get(pid):
                 meta["m01"] += 1
             meta["sub"] += nsub
@@ -278,6 +294,7 @@ def main():
                 meta["vids"] += len(vids)
             item = dict(id=pid, j=j, t=p["title"], ty=typ.get(pid, {}).get("篇型", ""), n=p["char_count"],
                         h=htmlp, d=nsub, ad=nadd, f=nformal,
+                        hh=hh_html, hd=hh_sub, ha=hh_add, hf=hh_f, hm=hh_meta,
                         md=None if not m01.get(pid) else dict(t=m01[pid]["title"], r=m01[pid]["r"],
                                                               lr=m01[pid]["lr"], x=m01[pid].get("cross", False)),
                         v=vids, r3=r03map.get(pid), b1=cls.get((j, p["title"]), [])[:1])
@@ -373,6 +390,7 @@ header{padding:7px 10px 8px}select{font-size:12.5px;padding:6px 6px}.seg .btn{pa
   <select id="sel" aria-label="选择篇"></select>
   <div class="seg" id="mode" role="group" aria-label="对照对象">
     <button class="btn on" data-m="m01" title="正文内联标出与夏校本的差异">夏校本</button>
+    <button class="btn" data-m="hh" title="正文内联标出与人卫本的差异">人卫本</button>
     <button class="btn" data-m="ver" title="版本坐标">版本</button>
     <button class="btn" data-m="v" title="倪海厦《人纪》讲解区间">倪师</button>
     <button class="btn" data-m="pure" title="隐去差异标记">原文</button>
@@ -396,8 +414,9 @@ document.querySelectorAll('#mode .btn').forEach(b=>b.onclick=()=>{
 function draw(){
   const p=M[cur];const i=ALL.indexOf(cur);
   let body='';
-  if(mode==='m01'||mode==='pure'){
-    body=(p.h||[]).map(x=>x).join('')||'<p style="color:var(--dim)">本篇无正文（门头）。</p>';
+  if(mode==='m01'||mode==='hh'||mode==='pure'){
+    const arr=(mode==='hh')?p.hh:p.h;
+    body=(arr||[]).map(x=>x).join('')||'<p style="color:var(--dim)">本篇无正文（门头）。</p>';
   }else if(mode==='ver'){
     const r3=p.r3,b1=p.b1&&p.b1[0],md=p.md;
     body=`<div class="card"><h4>版本坐标</h4>
@@ -413,16 +432,24 @@ function draw(){
       <span><b>针${String(v[0]).padStart(2,'0')}</b> ${v[2]}–${v[3]}</span><em>${v[4]} 条判语 ›</em></a>`).join('')
       :'<div class="card" style="color:var(--dim);font-size:13.5px">本版未见对应讲解。</div>';
   }
-  const same = p.md && p.d===0 && p.ad===0;
-  const sum = (mode==='m01'||mode==='pure') && p.md ? `<div class="sum">
-      ${same?`<span class="ok">与夏校本逐字一致</span>`:`<span>异文 · 改字 <b>${p.d}</b> · 增文 <b>${p.ad}</b></span>`}
-      <button class="btn sm${showFormal?' on':''}" id="tfb">标点异体 ${p.f}</button>
-      ${(p.d+p.ad)?`<button class="btn sm" id="tg">差异清单</button>`:''}
+  const isHH = mode==='hh';
+  const md = isHH ? p.hm : p.md;
+  const nsub = isHH ? p.hd : p.d, nadd = isHH ? p.ha : p.ad, nfor = isHH ? p.hf : p.f;
+  const same = md && nsub===0 && nadd===0;
+  const label = isHH ? '人卫本' : '夏校本';
+  const merged = isHH && md && md.mode==='merged';
+  const sum = (mode==='m01'||mode==='hh'||mode==='pure') && md ? `<div class="sum">
+      ${merged
+        ? `<span>人卫本并入第 <b>${md.no}</b> 节「${esc(md.title)}」（${md.chars} 字）</span>`
+        : (same?`<span class="ok">与${label}逐字一致</span>`:`<span>异文 · 改字 <b>${nsub}</b> · 增文 <b>${nadd}</b></span>`)}
+      ${!merged?`<button class="btn sm${showFormal?' on':''}" id="tfb">标点异体 ${nfor}</button>`:''}
+      ${!merged&&(nsub+nadd)?`<button class="btn sm" id="tg">差异清单</button>`:''}
     </div><div class="dl" id="dl"></div>` : '';
   document.getElementById('main').innerHTML=`
     <h1>${esc(p.t)}</h1>
     <div class="meta"><span>${p.id}</span><span>${esc(p.ty||'')}</span><span>${p.n} 字</span>
-      ${p.md?`<span>夏校本：${esc(p.md.t)}</span>`:`<span class="no">夏校本无对应</span>`}${p.v.length?`<span>讲解 ${p.v.length} 段</span>`:''}</div>
+      ${p.md?`<span>夏校本：${esc(p.md.t)}</span>`:`<span class="no">夏校本无对应</span>`}
+      ${p.hm&&p.hm.mode==='diff'?`<span>人卫本：${esc(p.hm.title)}</span>`:''}${p.v.length?`<span>讲解 ${p.v.length} 段</span>`:''}</div>
     ${sum}<div class="txt ${mode==='pure'?'pure':''}" id="txt">${body}</div>
     <details class="note"><summary>关于本页与数据</summary>
       <p>主文本＝电子本（GB18030 转录，底本未著录）；对照＝夏校本（中国中医药出版社 1997，夏魁周校注）。<br>
@@ -434,7 +461,8 @@ function draw(){
       <button class="btn" ${i>=ALL.length-1?'disabled':''} id="n2">${i<ALL.length-1?esc(M[ALL[i+1]].t)+' ›':'已是末篇'}</button></div>`;
   document.getElementById('p2').onclick=()=>{if(i>0){cur=ALL[i-1];sel.value=cur;draw();scrollTo(0,0)}};
   document.getElementById('n2').onclick=()=>{if(i<ALL.length-1){cur=ALL[i+1];sel.value=cur;draw();scrollTo(0,0)}};
-  document.getElementById('tfb').onclick=()=>{
+  const tfb=document.getElementById('tfb');
+  if(tfb) tfb.onclick=()=>{
     showFormal=!showFormal;document.body.classList.toggle('hidef',!showFormal);draw();};
   const tg=document.getElementById('tg');
   if(tg){tg.onclick=()=>{const dl=document.getElementById('dl');dl.classList.toggle('open');
