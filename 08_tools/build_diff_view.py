@@ -234,6 +234,7 @@ def main():
     ap.add_argument("--hh", required=True, help="人卫本索引 07_人卫本索引.json")
     ap.add_argument("--ranges", required=True)
     ap.add_argument("--r03", required=True)
+    ap.add_argument("--zjm", required=True, help="ZJ12映射.csv（v3篇→R03卷序）")
     ap.add_argument("--classes", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -250,21 +251,45 @@ def main():
         rg[r["篇号"]].append([int(r["集"]), r["BVID"], r["时间起"], r["时间止"],
                               int(r["判语数"]), int(r["时间起秒"])])
 
-    # R03 映射（题名最相似，贪心占位）
-    r03 = [r for r in csv.DictReader(open(a.r03, encoding="utf-8-sig"))]
-    r03pairs = []
-    for p in pian:
-        for r in r03:
-            sc = ratio(r["篇题"], p["title"])
-            if sc >= 0.72:
-                r03pairs.append((sc, p["pid"], r))
-    r03pairs.sort(key=lambda x: -x[0])
-    r03map, used = {}, set()
-    for sc, pid, r in r03pairs:
-        if pid in r03map or id(r) in used:
+    # R03 映射：先用 ZJ12映射 定卷/序（245 篇落位），再查页锚表拿 PDF 页与实测状态
+    anchor = {}
+    for r in csv.DictReader(open(a.r03, encoding="utf-8-sig")):
+        anchor[(r["卷"], r["序"])] = r
+    r03map = {}
+    for r in csv.DictReader(open(a.zjm, encoding="utf-8-sig")):
+        pid = r["v3篇号"]; j = (r["R03卷"] or "").strip(); seq = (r["R03序"] or "").strip()
+        if not j or not seq:
             continue
-        r03map[pid] = dict(j=r["卷"], t=r["篇题"], ye=r["叶码"], pg=r["PDF页"], sc=round(sc, 2))
-        used.add(id(r))
+        A = anchor.get((j, seq))
+        r03map[pid] = dict(j=j, t=r["R03篇题"] or "", ye=(A["叶码"] if A else ""),
+                           pg=(A["PDF页"] if A else ""), st=(A["页锚状态"] if A else ""),
+                           rel=r["关系"])
+    # 兜底：主表未落位的（多为「细目/并入」类），按题名相似度取 R03 目次最近条
+    pool = list(anchor.values())
+    for p in pian:
+        if p["pid"] in r03map:
+            continue
+        best = None
+        for r in pool:
+            sc = ratio(r["篇题"], p["title"])
+            if sc < 0.55:
+                continue
+            if best is None or sc > best[0]:
+                best = (sc, r)
+        if best:
+            r = best[1]
+            r03map[p["pid"]] = dict(j=r["卷"], t=r["篇题"], ye=r["叶码"], pg=r["PDF页"],
+                                    st=r["页锚状态"], rel="近似（细目）", seq=r["序"])
+    # 重复指向超过 3 篇的，判为无效（题名同而实非一条，如 14 条「考正穴法」都指向「穴法圖」）
+    share = defaultdict(list)
+    for pid, v in r03map.items():
+        if v.get("rel", "").startswith("近似"):
+            share[(v["j"], v.get("seq", ""))].append(pid)
+    for key, pids in share.items():
+        if len(pids) > 3:
+            for pid in pids:
+                r03map[pid] = dict(j=r03map[pid]["j"], t=r03map[pid]["t"], ye="", pg="", st="",
+                                   rel="并入（无独立条）", seq=r03map[pid].get("seq", ""))
 
     # B1 大类
     cls = defaultdict(list)
@@ -422,11 +447,11 @@ function draw(){
     body=`<div class="card"><h4>版本坐标</h4>
       <div class="row"><div class="k">篇号</div><div>${p.id} · ${esc(p.ty||'')} · ${p.n} 字</div></div>
       <div class="row"><div class="k">清抄本</div><div>${b1?esc(b1)+'（大类，机械归属）':'目录无对应大类'}</div></div>
-      <div class="row"><div class="k">民国本</div><div>${r3?`卷${r3.j} · ${esc(r3.t)} · 叶码 ${esc(r3.ye)||'—'} · PDF ${r3.pg||'未定'}`:'目次未匹配'}</div></div>
+      <div class="row"><div class="k">民国本</div><div>${r3?`卷${r3.j}${r3.seq?'·'+r3.seq:''} · ${esc(r3.t)} · 叶码 ${esc(r3.ye)||'—'} · ${r3.pg?('PDF '+r3.pg+(r3.st?'（'+esc(r3.st)+'）':'')):esc(r3.st||r3.rel||'页锚未定')}`:'目次未匹配'}</div></div>
       <div class="row"><div class="k">夏校本</div><div>${md?esc(md.t)+`（题名相似 ${md.r}${md.x?' · 跨卷':''}）`:'无对应篇'}</div></div>
     </div>
     <div class="card"><h4>说明</h4><div style="font-size:13.5px;color:var(--dim);line-height:1.85">
-      篇级坐标出自排印本切分。清抄本＝國圖善本 18180（十卷，只到目录大类）；民国本＝大中国图书公司本（十二卷，叶码为原刻叶码，上册 PDF 页＝叶码＋7）。</div></div>`;
+      篇级坐标出自排印本切分。清抄本＝國圖善本 18180（十卷，只到目录大类）；民国本＝大中国图书公司本（十二卷）——<b>叶码是编目者估算，与实位可差 20 叶</b>，PDF 页为逐页读图实测（上册 173 条、下册 131 条已定位）。</div></div>`;
   }else{
     body=p.v.length?p.v.map(v=>`<a class="vid" href="https://www.bilibili.com/video/${v[1]}?t=${v[5]}" target="_blank" rel="noopener">
       <span><b>针${String(v[0]).padStart(2,'0')}</b> ${v[2]}–${v[3]}</span><em>${v[4]} 条判语 ›</em></a>`).join('')
@@ -455,7 +480,7 @@ function draw(){
       <p>主文本＝电子本（GB18030 转录，底本未著录）；对照＝夏校本（中国中医药出版社 1997，夏魁周校注）。<br>
       红底删除线＝电子本有、夏校本不同或无；绿底＝夏校本多出。标点与异体默认不显示，点摘要行「标点」打开。<br>
       「改字」指去掉标点后仍不同的字词；「增文」指夏校本多出的字。「□」是电子本原有的图像字占位符（KT），不臆补。<br>
-      篇级坐标出自排印本切分。清抄本＝國圖善本 18180（十卷，只到目录大类）；民国本＝大中国图书公司本（十二卷，叶码为原刻叶码，上册 PDF 页＝叶码＋7）。</p>
+      篇级坐标出自排印本切分。清抄本＝國圖善本 18180（十卷，只到目录大类）；民国本＝大中国图书公司本（十二卷）——<b>叶码是编目者估算，与实位可差 20 叶</b>，PDF 页为逐页读图实测（上册 173 条、下册 131 条已定位）。</p>
     </details>
     <div class="nav2"><button class="btn" ${i<=0?'disabled':''} id="p2">${i>0?'‹ '+esc(M[ALL[i-1]].t):'已是首篇'}</button>
       <button class="btn" ${i>=ALL.length-1?'disabled':''} id="n2">${i<ALL.length-1?esc(M[ALL[i+1]].t)+' ›':'已是末篇'}</button></div>`;
