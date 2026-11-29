@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""单栏对照阅读页：主文本固定为电子本，对照对象整体替换（M01 / 版本 / 倪海厦）。
+"""单栏对照阅读页：主文本固定为电子本，对照对象整体替换（夏校本 / 版本 / 倪师）。
 
 差异直接内联在正文里：主文有而对照无 → <del>；对照有而主文无 → <ins>。
 只算差异标记，不生成第二份全文，页面体积接近单版。
@@ -56,7 +56,7 @@ def ratio(a, b):
     return difflib.SequenceMatcher(None, nt(a), nt(b)).ratio()
 
 
-# ---------- M01 映射 ----------
+# ---------- 夏校本（1997 中国中医药·夏魁周校注）映射 ----------
 def load_m01_secs(path):
     return json.load(open(path, encoding="utf-8"))
 
@@ -112,7 +112,7 @@ def map_m01(pian, secs):
                 i -= 1
             else:
                 k -= 1
-    # 跨卷补：题名高度相似（M01 与本版分卷不同）
+    # 跨卷补：题名高度相似（夏校本与本版分卷不同）
     used = {v["title"] for v in out.values()}
     for p in pian:
         if p["pid"] in out or p["char_count"] == 0:
@@ -186,7 +186,7 @@ def render(p, m01):
                         buf.append(f'<ins class="i b">{disp(txt)}</ins>')
                         n_add += 1
                     elif len(txt) >= BLOCK_INS and not punct_only:
-                        buf.append(f'<details class="insb"><summary>M01 多出 {len(txt)} 字</summary>'
+                        buf.append(f'<details class="insb"><summary>夏校本多出 {len(txt)} 字</summary>'
                                    f'<span>{disp(txt)}</span></details>')
                         n_add += 1
                     elif punct_only:
@@ -290,7 +290,7 @@ def main():
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     open(a.out, "w", encoding="utf-8").write(html)
     print(f"{a.out}  {os.path.getsize(a.out)/1024/1024:.2f} MB")
-    print(f"篇 {meta['pian']}｜M01 对上 {meta['m01']}｜改字 {meta['sub']} 处 + 增文 {meta['add']} 处｜标点异体 {meta['formal']} 处｜有讲解 {meta['cov']} 篇 / {meta['vids']} 段")
+    print(f"篇 {meta['pian']}｜夏校本对上 {meta['m01']}｜改字 {meta['sub']} 处 + 增文 {meta['add']} 处｜标点异体 {meta['formal']} 处｜有讲解 {meta['cov']} 篇 / {meta['vids']} 段")
 
 
 TPL = r"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -304,17 +304,22 @@ TPL = r"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.95 -apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
 header{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 14px 9px}
-.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:720px;margin:0 auto}
-select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);flex:1;min-width:0;max-width:340px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;max-width:720px;margin:0 auto}
+select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);flex:1;min-width:0}
+.seg{display:flex;flex:none;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper)}
+.seg .btn{border:0;border-radius:0;border-left:1px solid var(--line);padding:6px 9px;font-size:12.5px;background:transparent;color:var(--dim)}
+.seg .btn:first-child{border-left:0}
+.seg .btn.on{background:var(--acc);color:#fff}
+.btn.sm{padding:3px 8px;font-size:12px}
 .btn{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);cursor:pointer;white-space:nowrap}
 .btn:active{background:var(--wbg)}
 .btn.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.mode{display:flex;gap:6px;flex-wrap:wrap}
+
 main{max-width:720px;margin:0 auto;padding:0 18px 90px}
 h1{font:600 23px/1.4 "Songti SC","STSong",serif;letter-spacing:1.5px;margin:24px 0 6px}
 .meta{font-size:11.5px;color:var(--dim);display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .meta span{border:1px solid var(--line);border-radius:10px;padding:0 7px;background:var(--paper)}
-.sum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--dim);
+.sum{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--dim);
 border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:7px 0;margin:14px 0 18px}
 .sum b{color:var(--acc);font-weight:600}
 .sum .ok{color:var(--ins)}
@@ -360,20 +365,17 @@ details.note p{margin:8px 0 0}
 .flash{animation:fl 1.6s ease}
 @keyframes fl{0%,60%{background:#f5e6b8}100%{background:transparent}}
 @media(max-width:520px){body{font-size:15.5px}.txt{font-size:16.5px;line-height:2}h1{font-size:20px}main{padding:0 13px 80px}
-#mode .btn{padding:5px 8px;font-size:12.5px}}
+header{padding:7px 10px 8px}select{font-size:12.5px;padding:6px 6px}.seg .btn{padding:6px 7px;font-size:12px}
+.sum{gap:7px}.btn.sm{padding:3px 7px;font-size:11.5px}}
 </style></head><body>
 <header>
 <div class="bar">
-  <select id="sel"></select>
-  <button class="btn" id="prev">‹</button><button class="btn" id="next">›</button>
-</div>
-<div class="bar" style="margin-top:6px">
-  <div class="mode" id="mode">
-    <button class="btn on" data-m="m01" title="正文中内联标出与 M01 校注本的差异">M01</button>
-    <button class="btn" data-m="ver">版本</button>
+  <select id="sel" aria-label="选择篇"></select>
+  <div class="seg" id="mode" role="group" aria-label="对照对象">
+    <button class="btn on" data-m="m01" title="正文内联标出与夏校本的差异">夏校本</button>
+    <button class="btn" data-m="ver" title="版本坐标">版本</button>
     <button class="btn" data-m="v" title="倪海厦《人纪》讲解区间">倪师</button>
-    <button class="btn" data-m="pure" title="隐去全部差异标记">原文</button>
-    <button class="btn" id="tf" title="显示/隐藏标点与异体字差异">标点</button>
+    <button class="btn" data-m="pure" title="隐去差异标记">原文</button>
   </div>
 </div>
 </header>
@@ -386,13 +388,8 @@ let cur=ALL[0],mode='m01';
 const sel=document.getElementById('sel');
 sel.innerHTML=D.nav.map(g=>`<optgroup label="${g.j}">`+g.ps.map(p=>`<option value="${p.id}">${esc(p.t)}${p.d?' ·'+p.d:''}</option>`).join('')+'</optgroup>').join('');
 sel.value=cur;sel.onchange=()=>{cur=sel.value;draw();};
-document.getElementById('prev').onclick=()=>{const i=ALL.indexOf(cur);if(i>0){cur=ALL[i-1];sel.value=cur;draw();}};
-document.getElementById('next').onclick=()=>{const i=ALL.indexOf(cur);if(i<ALL.length-1){cur=ALL[i+1];sel.value=cur;draw();}};
+let showFormal=false;
 document.body.classList.add('hidef');
-document.getElementById('tf').onclick=function(){
-  const off=document.body.classList.toggle('hidef');
-  this.classList.toggle('on',!off);this.textContent=off?'标点异体':'标点异体';draw();
-};
 document.querySelectorAll('#mode .btn').forEach(b=>b.onclick=()=>{
   mode=b.dataset.m;document.querySelectorAll('#mode .btn').forEach(x=>x.classList.toggle('on',x===b));draw();
 });
@@ -405,12 +402,12 @@ function draw(){
     const r3=p.r3,b1=p.b1&&p.b1[0],md=p.md;
     body=`<div class="card"><h4>版本坐标</h4>
       <div class="row"><div class="k">篇号</div><div>${p.id} · ${esc(p.ty||'')} · ${p.n} 字</div></div>
-      <div class="row"><div class="k">B1 清抄</div><div>${b1?esc(b1)+'（大类，机械归属）':'目录无对应大类'}</div></div>
-      <div class="row"><div class="k">R03 民国</div><div>${r3?`卷${r3.j} · ${esc(r3.t)} · 叶码 ${esc(r3.ye)||'—'} · PDF ${r3.pg||'未定'}`:'目次未匹配'}</div></div>
-      <div class="row"><div class="k">M01 校注</div><div>${md?esc(md.t)+`（题名相似 ${md.r}${md.x?' · 跨卷':''}）`:'无对应篇'}</div></div>
+      <div class="row"><div class="k">清抄本</div><div>${b1?esc(b1)+'（大类，机械归属）':'目录无对应大类'}</div></div>
+      <div class="row"><div class="k">民国本</div><div>${r3?`卷${r3.j} · ${esc(r3.t)} · 叶码 ${esc(r3.ye)||'—'} · PDF ${r3.pg||'未定'}`:'目次未匹配'}</div></div>
+      <div class="row"><div class="k">夏校本</div><div>${md?esc(md.t)+`（题名相似 ${md.r}${md.x?' · 跨卷':''}）`:'无对应篇'}</div></div>
     </div>
     <div class="card"><h4>说明</h4><div style="font-size:13.5px;color:var(--dim);line-height:1.85">
-      篇级坐标出自排印本切分，B1 只到目录大类。R03 叶码为民国本原刻叶码，上册 PDF 页＝叶码＋7。</div></div>`;
+      篇级坐标出自排印本切分。清抄本＝國圖善本 18180（十卷，只到目录大类）；民国本＝大中国图书公司本（十二卷，叶码为原刻叶码，上册 PDF 页＝叶码＋7）。</div></div>`;
   }else{
     body=p.v.length?p.v.map(v=>`<a class="vid" href="https://www.bilibili.com/video/${v[1]}?t=${v[5]}" target="_blank" rel="noopener">
       <span><b>针${String(v[0]).padStart(2,'0')}</b> ${v[2]}–${v[3]}</span><em>${v[4]} 条判语 ›</em></a>`).join('')
@@ -418,25 +415,27 @@ function draw(){
   }
   const same = p.md && p.d===0 && p.ad===0;
   const sum = (mode==='m01'||mode==='pure') && p.md ? `<div class="sum">
-      ${same?`<span class="ok">与 M01 逐字一致</span>`:`<span>M01 异文：改字 <b>${p.d}</b> · 增文 <b>${p.ad}</b></span>`}
-      ${p.f?`<span>标点/异体 ${p.f}</span>`:''}
-      ${(p.d+p.ad)?`<button class="btn" id="tg">列出差异</button>`:''}
+      ${same?`<span class="ok">与夏校本逐字一致</span>`:`<span>异文 · 改字 <b>${p.d}</b> · 增文 <b>${p.ad}</b></span>`}
+      <button class="btn sm${showFormal?' on':''}" id="tfb">标点异体 ${p.f}</button>
+      ${(p.d+p.ad)?`<button class="btn sm" id="tg">差异清单</button>`:''}
     </div><div class="dl" id="dl"></div>` : '';
   document.getElementById('main').innerHTML=`
     <h1>${esc(p.t)}</h1>
     <div class="meta"><span>${p.id}</span><span>${esc(p.ty||'')}</span><span>${p.n} 字</span>
-      ${p.md?`<span>M01 题：${esc(p.md.t)}</span>`:`<span class="no">M01 无对应</span>`}${p.v.length?`<span>讲解 ${p.v.length} 段</span>`:''}</div>
+      ${p.md?`<span>夏校本：${esc(p.md.t)}</span>`:`<span class="no">夏校本无对应</span>`}${p.v.length?`<span>讲解 ${p.v.length} 段</span>`:''}</div>
     ${sum}<div class="txt ${mode==='pure'?'pure':''}" id="txt">${body}</div>
     <details class="note"><summary>关于本页与数据</summary>
-      <p>主文本＝电子本（GB18030 转录，底本未著录）；对照＝中国中医药出版社 1997 夏魁周校注本（M01）。<br>
-      红底删除线＝电子本有、M01 不同或无；绿底＝M01 多出。标点与异体默认不显示，可用顶部开关打开。<br>
-      「改字」指去掉标点后仍不同的字词；「增文」指 M01 多出的字。「□」是电子本原有的图像字占位符（KT），不臆补。<br>
-      篇级坐标出自排印本切分；B1 只到目录大类，R03 叶码为民国本原刻叶码（上册 PDF 页＝叶码＋7）。</p>
+      <p>主文本＝电子本（GB18030 转录，底本未著录）；对照＝夏校本（中国中医药出版社 1997，夏魁周校注）。<br>
+      红底删除线＝电子本有、夏校本不同或无；绿底＝夏校本多出。标点与异体默认不显示，点摘要行「标点」打开。<br>
+      「改字」指去掉标点后仍不同的字词；「增文」指夏校本多出的字。「□」是电子本原有的图像字占位符（KT），不臆补。<br>
+      篇级坐标出自排印本切分。清抄本＝國圖善本 18180（十卷，只到目录大类）；民国本＝大中国图书公司本（十二卷，叶码为原刻叶码，上册 PDF 页＝叶码＋7）。</p>
     </details>
     <div class="nav2"><button class="btn" ${i<=0?'disabled':''} id="p2">${i>0?'‹ '+esc(M[ALL[i-1]].t):'已是首篇'}</button>
       <button class="btn" ${i>=ALL.length-1?'disabled':''} id="n2">${i<ALL.length-1?esc(M[ALL[i+1]].t)+' ›':'已是末篇'}</button></div>`;
   document.getElementById('p2').onclick=()=>{if(i>0){cur=ALL[i-1];sel.value=cur;draw();scrollTo(0,0)}};
   document.getElementById('n2').onclick=()=>{if(i<ALL.length-1){cur=ALL[i+1];sel.value=cur;draw();scrollTo(0,0)}};
+  document.getElementById('tfb').onclick=()=>{
+    showFormal=!showFormal;document.body.classList.toggle('hidef',!showFormal);draw();};
   const tg=document.getElementById('tg');
   if(tg){tg.onclick=()=>{const dl=document.getElementById('dl');dl.classList.toggle('open');
     if(!dl.dataset.built){dl.dataset.built=1;dl.innerHTML=buildDiff();}
@@ -447,11 +446,11 @@ function draw(){
     ps.forEach((el,pi)=>{
       el.querySelectorAll('del.a').forEach(d=>{
         const nx=d.nextElementSibling&&d.nextElementSibling.tagName==='INS'?d.nextElementSibling:null;
-        n++;out.push(`<div class="it" data-p="${pi}"><span class="no">${n}</span><span class="a">${esc(d.textContent)}</span>${nx?` → <span class="b">${esc(nx.textContent)}</span>`:' <span style="color:var(--dim)">（M01 无）</span>'}</div>`);
+        n++;out.push(`<div class="it" data-p="${pi}"><span class="no">${n}</span><span class="a">${esc(d.textContent)}</span>${nx?` → <span class="b">${esc(nx.textContent)}</span>`:' <span style="color:var(--dim)">（夏校本无）</span>'}</div>`);
       });
       el.querySelectorAll('ins.i').forEach(v=>{
         if(v.previousElementSibling&&v.previousElementSibling.tagName==='DEL')return;
-        n++;out.push(`<div class="it" data-p="${pi}"><span class="no">${n}</span><span style="color:var(--dim)">（M01 多）</span> <span class="b">${esc(v.textContent)}</span></div>`);
+        n++;out.push(`<div class="it" data-p="${pi}"><span class="no">${n}</span><span style="color:var(--dim)">（夏校本多）</span> <span class="b">${esc(v.textContent)}</span></div>`);
       });
     });
     return out.join('')||'<div class="it" style="color:var(--dim)">无</div>';
