@@ -1,0 +1,467 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""单栏对照阅读页：主文本固定为电子本，对照对象整体替换（M01 / 版本 / 倪海厦）。
+
+差异直接内联在正文里：主文有而对照无 → <del>；对照有而主文无 → <ins>。
+只算差异标记，不生成第二份全文，页面体积接近单版。
+
+输入：02_正文.json、03_篇型表.csv、m01 节数据、03_章节视频索引.csv、
+      R03页锚表.csv、大类对照.csv
+输出：90_out/gujia/index.html（单文件，响应式，手机可读）
+"""
+import argparse
+import csv
+import difflib
+import json
+import os
+import re
+import sys
+from collections import defaultdict
+
+from opencc import OpenCC
+
+CC = OpenCC("t2s")
+PUNCT = set("，。、；：？！“”‘’（）《》〈〉「」『』…—·　 \n\t,. ;:?!\"'()[]{}<>-—/\\|~`@#$%^&*_+=")
+BLOCK_INS = 60  # 超过此字数的插入折叠显示
+
+
+def esc(s):
+    return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def disp(s):
+    """电子本占位符在显示层替换：KTKT/KT 是原书图像字占位，不臆补，只标成 □。"""
+    s = esc(s)
+    s = s.replace("KTKT", "□□").replace("KT", "□")
+    s = s.replace("──图", "〔图〕").replace("──HT", "〔图〕").replace("──", "—")
+    return s
+
+
+def nt(s):
+    s = CC.convert(s or "")
+    s = re.sub(r"（[^）]*）|\([^)]*\)|《[^》]*》|〈[^〉]*〉", "", s)
+    return re.sub(r"[\s　]", "", s)
+
+
+def nchar(c):
+    return "" if c in PUNCT else CC.convert(c)
+
+
+def is_formal(a, b):
+    """去标点、繁简归一后相同 → 形式差异（异体/标点），不算实质异文。"""
+    return "".join(nchar(c) for c in a) == "".join(nchar(c) for c in b)
+
+
+def ratio(a, b):
+    return difflib.SequenceMatcher(None, nt(a), nt(b)).ratio()
+
+
+# ---------- M01 映射 ----------
+def load_m01_secs(path):
+    return json.load(open(path, encoding="utf-8"))
+
+
+def map_m01(pian, secs):
+    cand = defaultdict(list)
+    for s in secs:
+        cand[s["juan"]].append(dict(title=s["title"], paras=s["paras"],
+                                    chars=sum(len(x) for x in s["paras"]), lv=s["level"]))
+    out = {}
+    for j in [f"卷{x}" for x in "一二三四五六七八九十"]:
+        C = [c for c in cand.get(j, []) if c["chars"] > 0]
+        V = [p for p in pian if p["juan"] == j]
+        if not C or not V:
+            continue
+        n, m = len(C), len(V)
+        NEG = -0.3
+        S = [[0.0] * (m + 1) for _ in range(n + 1)]
+        P = [[0] * (m + 1) for _ in range(n + 1)]
+        for i in range(1, n + 1):
+            S[i][0] = S[i - 1][0] + NEG
+            P[i][0] = 1
+        for k in range(1, m + 1):
+            S[0][k] = S[0][k - 1] + NEG
+            P[0][k] = 2
+        for i in range(1, n + 1):
+            for k in range(1, m + 1):
+                r = ratio(C[i - 1]["title"], V[k - 1]["title"])
+                la, lb = C[i - 1]["chars"], V[k - 1]["char_count"]
+                lr = min(la, lb) / max(1, max(la, lb))
+                sc = 0.7 * r + 0.3 * lr
+                ok = (r >= 0.6) or (r >= 0.4 and lr >= 0.6)
+                val = S[i - 1][k - 1] + (sc if ok else -1.0)
+                up, le = S[i - 1][k] + NEG, S[i][k - 1] + NEG
+                if val >= up and val >= le:
+                    S[i][k], P[i][k] = val, 0
+                elif up >= le:
+                    S[i][k], P[i][k] = up, 1
+                else:
+                    S[i][k], P[i][k] = le, 2
+        i, k = n, m
+        while i > 0 or k > 0:
+            if i > 0 and k > 0 and P[i][k] == 0:
+                r = ratio(C[i - 1]["title"], V[k - 1]["title"])
+                la, lb = C[i - 1]["chars"], V[k - 1]["char_count"]
+                lr = min(la, lb) / max(1, max(la, lb))
+                if (r >= 0.6) or (r >= 0.4 and lr >= 0.6):
+                    out[V[k - 1]["pid"]] = dict(title=C[i - 1]["title"], paras=C[i - 1]["paras"],
+                                                r=round(r, 2), lr=round(lr, 2))
+                i -= 1
+                k -= 1
+            elif i > 0 and (P[i][k] == 1 or k == 0):
+                i -= 1
+            else:
+                k -= 1
+    # 跨卷补：题名高度相似（M01 与本版分卷不同）
+    used = {v["title"] for v in out.values()}
+    for p in pian:
+        if p["pid"] in out or p["char_count"] == 0:
+            continue
+        best = None
+        for s in secs:
+            if s["title"] in used or not s["paras"]:
+                continue
+            r = ratio(s["title"], p["title"])
+            if r < 0.78:
+                continue
+            la, lb = sum(len(x) for x in s["paras"]), p["char_count"]
+            lr = min(la, lb) / max(1, max(la, lb))
+            if lr < 0.45:
+                continue
+            sc = 0.75 * r + 0.25 * lr
+            if best is None or sc > best[0]:
+                best = (sc, s, r, lr)
+        if best:
+            out[p["pid"]] = dict(title=best[1]["title"], paras=best[1]["paras"],
+                                 r=round(best[2], 2), lr=round(best[3], 2), cross=True)
+            used.add(best[1]["title"])
+    return out
+
+
+# ---------- 差异渲染 ----------
+def build_segs(a, b):
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    segs = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            segs.append((i1, i2, "eq", a[i1:i2], ""))
+        elif tag == "delete":
+            segs.append((i1, i2, "del", a[i1:i2], ""))
+        elif tag == "insert":
+            segs.append((i1, i1, "ins", b[j1:j2], "ins"))
+        else:
+            x, y = a[i1:i2], b[j1:j2]
+            kind = "del" if is_formal(x, y) else "alt"
+            segs.append((i1, i2, kind, x, "del"))
+            segs.append((i1, i1, "ins", y, "ins"))
+    return segs
+
+
+def render(p, m01):
+    """按段落切差异段，输出 HTML 段落。返回 (段落html, 实质处数, 形式处数)。"""
+    a = re.sub(r"\s+", "", "".join(p["paras"]))
+    plain = [f"<p>{esc(x)}</p>" for x in p["paras"]]
+    if not m01:
+        return plain, 0, 0, 0
+    b = re.sub(r"\s+", "", "".join(m01["paras"]))
+    if not b:
+        return plain, 0, 0, 0
+    segs = build_segs(a, b)
+    # 段落偏移
+    offs, cur = [], 0
+    for x in p["paras"]:
+        t = re.sub(r"\s+", "", x)
+        offs.append((cur, cur + len(t)))
+        cur += len(t)
+    out, n_sub, n_add, n_formal = [], 0, 0, 0
+    used = set()
+    for pi, (ps, pe) in enumerate(offs):
+        buf = []
+        for si, (s, e, kind, txt, cls) in enumerate(segs):
+            if kind == "ins":
+                if ps <= s <= pe and si not in used:
+                    used.add(si)
+                    punct_only = all(nchar(c) == "" for c in txt)
+                    if len(txt) >= 30 and not punct_only:
+                        buf.append(f'<ins class="i b">{disp(txt)}</ins>')
+                        n_add += 1
+                    elif len(txt) >= BLOCK_INS and not punct_only:
+                        buf.append(f'<details class="insb"><summary>M01 多出 {len(txt)} 字</summary>'
+                                   f'<span>{disp(txt)}</span></details>')
+                        n_add += 1
+                    elif punct_only:
+                        buf.append(f'<ins class="f">{disp(txt)}</ins>')
+                        n_formal += 1
+                    else:
+                        buf.append(f'<ins class="i">{disp(txt)}</ins>')
+                        n_add += 1
+                continue
+            lo, hi = max(s, ps), min(e, pe)
+            if lo >= hi:
+                continue
+            piece = a[lo:hi]
+            if kind == "eq":
+                buf.append(disp(piece))
+            else:
+                c = "a" if kind == "alt" else "d"
+                buf.append(f'<del class="{c}">{disp(piece)}</del>')
+                if kind == "alt":
+                    n_sub += 1
+                else:
+                    n_formal += 1
+        out.append("<p>" + "".join(buf) + "</p>")
+    return out, n_sub, n_add, n_formal
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pian", required=True)
+    ap.add_argument("--type", required=True)
+    ap.add_argument("--m01secs", required=True)
+    ap.add_argument("--ranges", required=True)
+    ap.add_argument("--r03", required=True)
+    ap.add_argument("--classes", required=True)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+
+    pian = json.load(open(a.pian, encoding="utf-8"))["pian"]
+    typ = {r["篇号"]: r for r in csv.DictReader(open(a.type, encoding="utf-8-sig"))}
+    secs = load_m01_secs(a.m01secs)
+    m01 = map_m01(pian, secs)
+
+    # 倪区间
+    rg = defaultdict(list)
+    for r in csv.DictReader(open(a.ranges, encoding="utf-8-sig")):
+        rg[r["篇号"]].append([int(r["集"]), r["BVID"], r["时间起"], r["时间止"],
+                              int(r["判语数"]), int(r["时间起秒"])])
+
+    # R03 映射（题名最相似，贪心占位）
+    r03 = [r for r in csv.DictReader(open(a.r03, encoding="utf-8-sig"))]
+    r03pairs = []
+    for p in pian:
+        for r in r03:
+            sc = ratio(r["篇题"], p["title"])
+            if sc >= 0.72:
+                r03pairs.append((sc, p["pid"], r))
+    r03pairs.sort(key=lambda x: -x[0])
+    r03map, used = {}, set()
+    for sc, pid, r in r03pairs:
+        if pid in r03map or id(r) in used:
+            continue
+        r03map[pid] = dict(j=r["卷"], t=r["篇题"], ye=r["叶码"], pg=r["PDF页"], sc=round(sc, 2))
+        used.add(id(r))
+
+    # B1 大类
+    cls = defaultdict(list)
+    for r in csv.DictReader(open(a.classes, encoding="utf-8-sig")):
+        for t in (r["归入篇题"] or "").split("；"):
+            if t:
+                cls[(r["卷"], t)].append(r["B1大类"])
+
+    data, meta = {}, dict(pian=len(pian), m01=0, sub=0, add=0, formal=0, cov=0, vids=0)
+    nav = []
+    for j in [f"卷{x}" for x in "一二三四五六七八九十"]:
+        rows = []
+        for p in pian:
+            if p["juan"] != j:
+                continue
+            pid = p["pid"]
+            htmlp, nsub, nadd, nformal = render(p, m01.get(pid))
+            if m01.get(pid):
+                meta["m01"] += 1
+            meta["sub"] += nsub
+            meta["add"] += nadd
+            meta["formal"] += nformal
+            vids = rg.get(pid, [])
+            if vids:
+                meta["cov"] += 1
+                meta["vids"] += len(vids)
+            item = dict(id=pid, j=j, t=p["title"], ty=typ.get(pid, {}).get("篇型", ""), n=p["char_count"],
+                        h=htmlp, d=nsub, ad=nadd, f=nformal,
+                        md=None if not m01.get(pid) else dict(t=m01[pid]["title"], r=m01[pid]["r"],
+                                                              lr=m01[pid]["lr"], x=m01[pid].get("cross", False)),
+                        v=vids, r3=r03map.get(pid), b1=cls.get((j, p["title"]), [])[:1])
+            data[pid] = item
+            rows.append(dict(id=pid, t=p["title"], d=nsub + nadd, v=len(vids), m=1 if m01.get(pid) else 0))
+        nav.append(dict(j=j, ps=rows))
+
+    payload = dict(meta=meta, nav=nav, pian=data)
+    html = TPL.replace("__DATA__", json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    open(a.out, "w", encoding="utf-8").write(html)
+    print(f"{a.out}  {os.path.getsize(a.out)/1024/1024:.2f} MB")
+    print(f"篇 {meta['pian']}｜M01 对上 {meta['m01']}｜改字 {meta['sub']} 处 + 增文 {meta['add']} 处｜标点异体 {meta['formal']} 处｜有讲解 {meta['cov']} 篇 / {meta['vids']} 段")
+
+
+TPL = r"""<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>针灸大成 · 对照阅读</title><style>
+:root{--bg:#f6f3ec;--paper:#fffdf8;--line:#e2d9c8;--ink:#241f19;--dim:#7d7365;--acc:#8a6d3b;
+--del:#b3453a;--delbg:#f7e4e0;--ins:#2b6b58;--insbg:#e2efe9;--w:#a99a80;--wbg:#f3eee3}
+@media(prefers-color-scheme:dark){:root{--bg:#171512;--paper:#1f1c18;--line:#332e26;--ink:#e9e2d5;--dim:#9a9082;--acc:#c9a86a;
+--del:#e08d7f;--delbg:#3a231f;--ins:#7fc4ab;--insbg:#1b3129;--w:#8b8172;--wbg:#262119}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.95 -apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+header{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 14px 9px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:720px;margin:0 auto}
+select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);flex:1;min-width:0;max-width:340px}
+.btn{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:active{background:var(--wbg)}
+.btn.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.mode{display:flex;gap:6px;flex-wrap:wrap}
+main{max-width:720px;margin:0 auto;padding:0 18px 90px}
+h1{font:600 23px/1.4 "Songti SC","STSong",serif;letter-spacing:1.5px;margin:24px 0 6px}
+.meta{font-size:11.5px;color:var(--dim);display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.meta span{border:1px solid var(--line);border-radius:10px;padding:0 7px;background:var(--paper)}
+.sum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--dim);
+border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:7px 0;margin:14px 0 18px}
+.sum b{color:var(--acc);font-weight:600}
+.txt{font:17.5px/2.08 "Songti SC","STSong",serif;text-align:justify}
+.txt p{margin:0 0 .55em;text-indent:2em}
+del{text-decoration:none;border-bottom:1.5px solid var(--del);background:var(--delbg);color:var(--del);padding:0 1px;border-radius:2px}
+del.d{border-bottom-style:dotted;background:var(--wbg);color:var(--w)}
+ins{text-decoration:none;border-bottom:1.5px solid var(--ins);background:var(--insbg);color:var(--ins);padding:0 1px;border-radius:2px;font-size:.94em}
+
+ins.f{background:none;color:inherit;border:0;padding:0;font-size:inherit}
+ins.i.b{border-left:2px solid var(--ins);padding:1px 5px;margin:0 1px;border-radius:0 3px 3px 0}
+body.hidef del.d{background:none;color:inherit;border-bottom:0;padding:0;border-radius:0}
+body.hidef ins.f{display:none}
+body.hidef del.d::after{content:""}
+details.insb{margin:6px 0 10px;border-left:2px solid var(--ins);background:var(--insbg);border-radius:0 5px 5px 0;padding:3px 10px;text-indent:0}
+details.insb summary{cursor:pointer;font:12.5px/1.9 -apple-system,sans-serif;color:var(--ins);list-style:none}
+details.insb summary::-webkit-details-marker{display:none}
+details.insb span{display:block;font:15.5px/1.95 "Songti SC",serif;color:var(--ink);margin-top:4px}
+.pure del,.pure ins{background:none;color:inherit;border:0;padding:0;font-size:inherit;text-decoration:none}
+.pure ins,.pure details.insb{display:none}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin:10px 0}
+.card h4{margin:0 0 8px;font-size:13px;letter-spacing:1px;color:var(--dim);font-weight:600}
+.row{display:flex;gap:10px;font-size:13.5px;line-height:1.85;padding:5px 0;border-top:1px dashed var(--line)}
+.row:first-of-type{border-top:0}
+.row .k{color:var(--dim);width:76px;flex:none;font-size:12px}
+.vid{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 2px;border-top:1px dashed var(--line);text-decoration:none;color:var(--ink);font-size:14px}
+.vid:first-child{border-top:0}
+.vid b{font-weight:600;color:var(--acc)}
+.vid:hover{background:var(--wbg);border-radius:6px}
+.vid em{font-style:normal;color:var(--dim);font-size:12px}
+details.note{margin:30px 0 0;border-top:1px solid var(--line);padding-top:12px;font-size:12.5px;color:var(--dim);line-height:1.85}
+details.note summary{cursor:pointer;letter-spacing:.5px}
+details.note p{margin:8px 0 0}
+.nav2{display:flex;justify-content:space-between;gap:10px;margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.nav2 .btn{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis}
+.dl{max-height:0;overflow:hidden;transition:max-height .25s}
+.dl.open{max-height:70vh;overflow:auto}
+.dl .it{padding:7px 2px;border-top:1px dashed var(--line);font-size:13px;line-height:1.7;cursor:pointer}
+.dl .it:first-child{border-top:0}
+.dl .a{color:var(--del)}.dl .b{color:var(--ins)}
+.dl .no{color:var(--dim);font-size:11px;margin-right:4px}
+.flash{animation:fl 1.6s ease}
+@keyframes fl{0%,60%{background:#f5e6b8}100%{background:transparent}}
+@media(max-width:520px){body{font-size:15.5px}.txt{font-size:16.5px;line-height:2}h1{font-size:20px}main{padding:0 13px 80px}
+#mode .btn{padding:5px 8px;font-size:12.5px}}
+</style></head><body>
+<header>
+<div class="bar">
+  <select id="sel"></select>
+  <button class="btn" id="prev">‹</button><button class="btn" id="next">›</button>
+</div>
+<div class="bar" style="margin-top:6px">
+  <div class="mode" id="mode">
+    <button class="btn on" data-m="m01" title="正文中内联标出与 M01 校注本的差异">M01</button>
+    <button class="btn" data-m="ver">版本</button>
+    <button class="btn" data-m="v" title="倪海厦《人纪》讲解区间">倪师</button>
+    <button class="btn" data-m="pure" title="隐去全部差异标记">原文</button>
+    <button class="btn" id="tf" title="显示/隐藏标点与异体字差异">标点</button>
+  </div>
+</div>
+</header>
+<main id="main"></main>
+<script>
+const D=__DATA__;const M=D.pian;const ALL=[];D.nav.forEach(g=>g.ps.forEach(p=>ALL.push(p.id)));
+const esc=s=>String(s||'').replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
+let cur=ALL[0],mode='m01';
+// 选择器
+const sel=document.getElementById('sel');
+sel.innerHTML=D.nav.map(g=>`<optgroup label="${g.j}">`+g.ps.map(p=>`<option value="${p.id}">${esc(p.t)}${p.d?' ·'+p.d:''}</option>`).join('')+'</optgroup>').join('');
+sel.value=cur;sel.onchange=()=>{cur=sel.value;draw();};
+document.getElementById('prev').onclick=()=>{const i=ALL.indexOf(cur);if(i>0){cur=ALL[i-1];sel.value=cur;draw();}};
+document.getElementById('next').onclick=()=>{const i=ALL.indexOf(cur);if(i<ALL.length-1){cur=ALL[i+1];sel.value=cur;draw();}};
+document.body.classList.add('hidef');
+document.getElementById('tf').onclick=function(){
+  const off=document.body.classList.toggle('hidef');
+  this.classList.toggle('on',!off);this.textContent=off?'标点异体':'标点异体';draw();
+};
+document.querySelectorAll('#mode .btn').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.m;document.querySelectorAll('#mode .btn').forEach(x=>x.classList.toggle('on',x===b));draw();
+});
+function draw(){
+  const p=M[cur];const i=ALL.indexOf(cur);
+  let body='';
+  if(mode==='m01'||mode==='pure'){
+    body=(p.h||[]).map(x=>x).join('')||'<p style="color:var(--dim)">本篇无正文（门头）。</p>';
+  }else if(mode==='ver'){
+    const r3=p.r3,b1=p.b1&&p.b1[0],md=p.md;
+    body=`<div class="card"><h4>版本坐标</h4>
+      <div class="row"><div class="k">篇号</div><div>${p.id} · ${esc(p.ty||'')} · ${p.n} 字</div></div>
+      <div class="row"><div class="k">B1 清抄</div><div>${b1?esc(b1)+'（大类，机械归属）':'目录无对应大类'}</div></div>
+      <div class="row"><div class="k">R03 民国</div><div>${r3?`卷${r3.j} · ${esc(r3.t)} · 叶码 ${esc(r3.ye)||'—'} · PDF ${r3.pg||'未定'}`:'目次未匹配'}</div></div>
+      <div class="row"><div class="k">M01 校注</div><div>${md?esc(md.t)+`（题名相似 ${md.r}${md.x?' · 跨卷':''}）`:'无对应篇'}</div></div>
+    </div>
+    <div class="card"><h4>说明</h4><div style="font-size:13.5px;color:var(--dim);line-height:1.85">
+      篇级坐标出自排印本切分，B1 只到目录大类。R03 叶码为民国本原刻叶码，上册 PDF 页＝叶码＋7。</div></div>`;
+  }else{
+    body=p.v.length?p.v.map(v=>`<a class="vid" href="https://www.bilibili.com/video/${v[1]}?t=${v[5]}" target="_blank" rel="noopener">
+      <span><b>针${String(v[0]).padStart(2,'0')}</b> ${v[2]}–${v[3]}</span><em>${v[4]} 条判语 ›</em></a>`).join('')
+      :'<div class="card" style="color:var(--dim);font-size:13.5px">本版未见对应讲解。</div>';
+  }
+  const sum = (mode==='m01'||mode==='pure') && p.md ? `<div class="sum">
+      <span>M01 异文：改字 <b>${p.d}</b> · 增文 <b>${p.ad}</b></span>
+      ${p.f?`<span>标点/异体 ${p.f}</span>`:''}
+      ${(p.d+p.ad)?`<button class="btn" id="tg">列出差异</button>`:''}
+    </div><div class="dl" id="dl"></div>` : '';
+  document.getElementById('main').innerHTML=`
+    <h1>${esc(p.t)}</h1>
+    <div class="meta"><span>${p.id}</span><span>${esc(p.ty||'')}</span><span>${p.n} 字</span>
+      ${p.md?`<span>M01 题：${esc(p.md.t)}</span>`:''}${p.v.length?`<span>讲解 ${p.v.length} 段</span>`:''}</div>
+    ${sum}<div class="txt ${mode==='pure'?'pure':''}" id="txt">${body}</div>
+    <details class="note"><summary>关于本页与数据</summary>
+      <p>主文本＝电子本（GB18030 转录，底本未著录）；对照＝中国中医药出版社 1997 夏魁周校注本（M01）。<br>
+      红底删除线＝电子本有、M01 不同或无；绿底＝M01 多出。标点与异体默认不显示，可用顶部开关打开。<br>
+      「改字」指去掉标点后仍不同的字词；「增文」指 M01 多出的字。「□」是电子本原有的图像字占位符（KT），不臆补。<br>
+      篇级坐标出自排印本切分；B1 只到目录大类，R03 叶码为民国本原刻叶码（上册 PDF 页＝叶码＋7）。</p>
+    </details>
+    <div class="nav2"><button class="btn" ${i<=0?'disabled':''} id="p2">${i>0?'‹ '+esc(M[ALL[i-1]].t):'已是首篇'}</button>
+      <button class="btn" ${i>=ALL.length-1?'disabled':''} id="n2">${i<ALL.length-1?esc(M[ALL[i+1]].t)+' ›':'已是末篇'}</button></div>`;
+  document.getElementById('p2').onclick=()=>{if(i>0){cur=ALL[i-1];sel.value=cur;draw();scrollTo(0,0)}};
+  document.getElementById('n2').onclick=()=>{if(i<ALL.length-1){cur=ALL[i+1];sel.value=cur;draw();scrollTo(0,0)}};
+  const tg=document.getElementById('tg');
+  if(tg){tg.onclick=()=>{const dl=document.getElementById('dl');dl.classList.toggle('open');
+    if(!dl.dataset.built){dl.dataset.built=1;dl.innerHTML=buildDiff();}
+  };}
+  function buildDiff(){
+    const ps=[...document.getElementById('txt').querySelectorAll('p')];
+    let out=[],n=0;
+    ps.forEach((el,pi)=>{
+      el.querySelectorAll('del.a').forEach(d=>{
+        const nx=d.nextElementSibling&&d.nextElementSibling.tagName==='INS'?d.nextElementSibling:null;
+        n++;out.push(`<div class="it" data-p="${pi}"><span class="no">${n}</span><span class="a">${esc(d.textContent)}</span>${nx?` → <span class="b">${esc(nx.textContent)}</span>`:' <span style="color:var(--dim)">（M01 无）</span>'}</div>`);
+      });
+      el.querySelectorAll('ins.i').forEach(v=>{
+        if(v.previousElementSibling&&v.previousElementSibling.tagName==='DEL')return;
+        n++;out.push(`<div class="it" data-p="${pi}"><span class="no">${n}</span><span style="color:var(--dim)">（M01 多）</span> <span class="b">${esc(v.textContent)}</span></div>`);
+      });
+    });
+    return out.join('')||'<div class="it" style="color:var(--dim)">无</div>';
+  }
+  document.getElementById('dl')?.addEventListener('click',e=>{
+    const it=e.target.closest('.it');if(!it)return;
+    const ps=document.getElementById('txt').querySelectorAll('p');
+    const el=ps[+it.dataset.p];if(!el)return;
+    el.scrollIntoView({block:'center',behavior:'smooth'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+  });
+}
+draw();
+</script></body></html>"""
+
+if __name__ == "__main__":
+    main()
