@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>结构对照（卷级＋实例）· 针灸大成</title><style>
+:root{--bg:#f7f4ee;--paper:#fffdf8;--line:#e3dac9;--ink:#26221d;--dim:#7c7365;--accent:#8a6d3b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.65 -apple-system,"PingFang SC",sans-serif}
+header{position:sticky;top:0;background:rgba(247,244,238,.98);border-bottom:1px solid var(--line);padding:10px 16px;z-index:5}
+h1{margin:0 0 2px;font-size:15px;letter-spacing:1px}.sub{color:var(--dim);font-size:12px}
+.tabs{display:flex;gap:6px;margin-top:8px}
+.tab{border:1px solid var(--line);background:#fff;border-radius:13px;padding:3px 11px;font-size:12px;cursor:pointer}
+.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{padding:14px 16px 60px}table{border-collapse:collapse;width:100%;background:var(--paper);border:1px solid var(--line)}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;font-size:12.5px;vertical-align:top}
+th{background:#f1eadc;font-size:11.5px;color:#5f5850;text-align:left}
+td.c{text-align:center}
+.wrap{display:none}.wrap.on{display:block}
+.big{font-size:15px;font-weight:600}
+.pp span{white-space:nowrap;border-bottom:1px dotted #ddd2bd;margin-right:6px}
+.note{color:var(--dim);font-size:11.5px;margin:0 0 10px}
+</style></head><body>
+<header><h1>结构对照：卷级 ＋ 两卷实例</h1>
+<div class="sub">v3＝电子本目次 292 篇（排印本切分）｜B1＝清抄本（总目录 166 类；每卷目录仅读卷三、卷六）｜R03＝民国本 313 条</div>
+<div class="tabs"><span class="tab on" data-t="a">卷级对照</span><span class="tab" data-t="b">卷六实例</span><span class="tab" data-t="c">卷三实例</span></div></header>
+<main>
+<div class="wrap on" id="a">
+<p class="note">同一部书三套坐标。v3 的「篇」是排印本切分；B1 的「类」是目录层级。两者不能一一对应，只能看比例。</p>
+<table><thead><tr><th>卷</th><th>v3 篇数</th><th>B1 总目录类数</th><th>B1 每卷目录类数</th><th>R03 条数</th></tr></thead><tbody id="t1"></tbody></table>
+</div>
+<div class="wrap" id="b"><p class="note">B1 卷六 每卷目录 18 类 ↔ v3 卷六 27 篇。B1 把「穴歌＋考正穴法」吞在「某经经穴主治」一项下，所以一类对多篇。</p><table><thead><tr><th>B1 大类</th><th>归入篇数</th><th>归入的 v3 篇</th></tr></thead><tbody id="t2"></tbody></table></div>
+<div class="wrap" id="c"><p class="note">B1 卷三 每卷目录 18 类 ↔ v3 卷三 24 篇。B1 把「五運六氣歌」合为一题，排印本拆成两篇。</p><table><thead><tr><th>B1 大类</th><th>归入篇数</th><th>归入的 v3 篇</th></tr></thead><tbody id="t3"></tbody></table></div>
+</main>
+<script>
+const D={"juan":[{"j":"卷一","v":26,"b":19,"m":"","r":0},{"j":"卷二","v":10,"b":10,"m":"","r":0},{"j":"卷三","v":24,"b":18,"m":18,"r":0},{"j":"卷四","v":25,"b":14,"m":"","r":0},{"j":"卷五","v":29,"b":20,"m":"","r":0},{"j":"卷六","v":27,"b":4,"m":18,"r":0},{"j":"卷七","v":34,"b":19,"m":"","r":0},{"j":"卷八","v":41,"b":10,"m":"","r":0},{"j":"卷九","v":39,"b":17,"m":"","r":0},{"j":"卷十","v":37,"b":35,"m":"","r":0}],"v6":[{"c":"五臟六腑圖","n":1,"hi":1,"mid":0,"p":"五脏六腑"},{"c":"經穴起止歌","n":2,"hi":0,"mid":1,"p":"十四经脉长短尺寸；脏腑十二经穴起止歌"},{"c":"肺臟圖","n":0,"hi":0,"mid":0,"p":""},{"c":"手太陰經穴主治","n":2,"hi":2,"mid":0,"p":"手太阴经穴主治；手太阴肺经穴歌"},{"c":"大腸腑圖","n":0,"hi":0,"mid":0,"p":""},{"c":"手陽明經穴主治","n":2,"hi":2,"mid":0,"p":"手阳明经穴主治；手阳明大肠经穴歌"},{"c":"胃腑圖","n":0,"hi":0,"mid":0,"p":""},{"c":"足陽明經穴主治","n":2,"hi":2,"mid":0,"p":"足阳明经穴主治；足阳明胃经穴歌"},{"c":"脾臟圖","n":0,"hi":0,"mid":0,"p":""},{"c":"足太陰經穴主治","n":2,"hi":2,"mid":0,"p":"足太阴经穴主治；足太阴脾经穴歌"},{"c":"心臟圖","n":0,"hi":0,"mid":0,"p":""},{"c":"手少陰經穴主治","n":2,"hi":2,"mid":0,"p":"手少阴经穴主治；手少阴心经穴歌"},{"c":"小腸腑圖","n":0,"hi":0,"mid":0,"p":""},{"c":"手太陽經穴主治","n":2,"hi":2,"mid":0,"p":"手太阳经穴主治；手太阳小肠经穴歌"},{"c":"膀胱腑圖","n":0,"hi":0,"mid":0,"p":""},{"c":"足太陽經穴主治","n":2,"hi":2,"mid":0,"p":"足太阳经穴主治；足太阳膀胱经穴歌"},{"c":"腎臟圖","n":0,"hi":0,"mid":0,"p":""},{"c":"足少陰經穴主治","n":10,"hi":2,"mid":8,"p":"考正穴法；考正穴法；考正穴法；考正穴法；考正穴法；考正穴法；考正穴法；足少阴经穴主治；足少阴肾经穴歌；考正穴法"}],"v3x":[{"c":"五運六氣歌","n":2,"hi":0,"mid":2,"p":"五运主病歌；六气为病歌"},{"c":"百穴法歌","n":3,"hi":1,"mid":2,"p":"百穴法歌；四总穴歌；针法歌"},{"c":"十二經脈歌","n":1,"hi":1,"mid":0,"p":"十二经脉歌"},{"c":"玉龍歌","n":1,"hi":1,"mid":0,"p":"玉龙歌"},{"c":"勝玉歌","n":1,"hi":1,"mid":0,"p":"胜玉歌"},{"c":"雜病穴法歌","n":1,"hi":1,"mid":0,"p":"杂病穴法歌"},{"c":"雜病十一穴歌","n":1,"hi":1,"mid":0,"p":"杂病十一穴歌"},{"c":"長桑君天星秘訣歌","n":1,"hi":1,"mid":0,"p":"长桑君天星秘诀歌"},{"c":"馬丹陽天星十二穴歌","n":1,"hi":1,"mid":0,"p":"马丹阳天星十二穴治杂病歌"},{"c":"肘後歌","n":1,"hi":1,"mid":0,"p":"肘后歌"},{"c":"針內障秘要歌","n":2,"hi":2,"mid":0,"p":"针内障秘歌；针内障要歌"},{"c":"補瀉雪心歌","n":1,"hi":1,"mid":0,"p":"补泻雪心歌"},{"c":"行針總要歌","n":3,"hi":2,"mid":0,"p":"回阳九针歌；行针总要歌；行针指要歌"},{"c":"刺法啟玄歌","n":1,"hi":1,"mid":0,"p":"刺法启玄歌（六言）"},{"c":"頭不多灸策","n":1,"hi":1,"mid":0,"p":"头不多灸策"},{"c":"諸家得失策","n":1,"hi":1,"mid":0,"p":"诸家得失策"},{"c":"穴有奇正策","n":1,"hi":1,"mid":0,"p":"穴有奇正策"},{"c":"鍼有淺深策","n":1,"hi":1,"mid":0,"p":"针有深浅策"}]};
+const esc=s=>String(s||'').replace(/[&<>]/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[x]));
+document.getElementById('t1').innerHTML=D.juan.map(r=>`<tr><td class="c">${r.j}</td><td class="c big">${r.v}</td><td class="c">${r.b}</td><td class="c">${r.m||'—'}</td><td class="c">${r.r}</td></tr>`).join('');
+function fill(id,arr){
+ document.getElementById(id).innerHTML=arr.map(r=>`<tr><td>${esc(r.c)}</td><td class="c">${r.n||''}</td><td class="pp">${r.p?r.p.split('；').map(x=>`<span>${esc(x)}</span>`).join(''):''}</td></tr>`).join('');
+}
+fill('t2',D.v6);fill('t3',D.v3x||D['v3']);
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));document.querySelectorAll('.wrap').forEach(w=>w.classList.toggle('on',w.id===t.dataset.t))});
+</script></body></html>
