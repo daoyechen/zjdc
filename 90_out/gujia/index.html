@@ -22,6 +22,8 @@ h1{font:600 23px/1.4 "Songti SC","STSong",serif;letter-spacing:1.5px;margin:24px
 .sum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:var(--dim);
 border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:7px 0;margin:14px 0 18px}
 .sum b{color:var(--acc);font-weight:600}
+.sum .ok{color:var(--ins)}
+.meta .no{color:var(--del);border-color:var(--delbg)}
 .txt{font:17.5px/2.08 "Songti SC","STSong",serif;text-align:justify}
 .txt p{margin:0 0 .55em;text-indent:2em}
 del{text-decoration:none;border-bottom:1.5px solid var(--del);background:var(--delbg);color:var(--del);padding:0 1px;border-radius:2px}
@@ -119,15 +121,16 @@ function draw(){
       <span><b>针${String(v[0]).padStart(2,'0')}</b> ${v[2]}–${v[3]}</span><em>${v[4]} 条判语 ›</em></a>`).join('')
       :'<div class="card" style="color:var(--dim);font-size:13.5px">本版未见对应讲解。</div>';
   }
+  const same = p.md && p.d===0 && p.ad===0;
   const sum = (mode==='m01'||mode==='pure') && p.md ? `<div class="sum">
-      <span>M01 异文：改字 <b>${p.d}</b> · 增文 <b>${p.ad}</b></span>
+      ${same?`<span class="ok">与 M01 逐字一致</span>`:`<span>M01 异文：改字 <b>${p.d}</b> · 增文 <b>${p.ad}</b></span>`}
       ${p.f?`<span>标点/异体 ${p.f}</span>`:''}
       ${(p.d+p.ad)?`<button class="btn" id="tg">列出差异</button>`:''}
     </div><div class="dl" id="dl"></div>` : '';
   document.getElementById('main').innerHTML=`
     <h1>${esc(p.t)}</h1>
     <div class="meta"><span>${p.id}</span><span>${esc(p.ty||'')}</span><span>${p.n} 字</span>
-      ${p.md?`<span>M01 题：${esc(p.md.t)}</span>`:''}${p.v.length?`<span>讲解 ${p.v.length} 段</span>`:''}</div>
+      ${p.md?`<span>M01 题：${esc(p.md.t)}</span>`:`<span class="no">M01 无对应</span>`}${p.v.length?`<span>讲解 ${p.v.length} 段</span>`:''}</div>
     ${sum}<div class="txt ${mode==='pure'?'pure':''}" id="txt">${body}</div>
     <details class="note"><summary>关于本页与数据</summary>
       <p>主文本＝电子本（GB18030 转录，底本未著录）；对照＝中国中医药出版社 1997 夏魁周校注本（M01）。<br>
