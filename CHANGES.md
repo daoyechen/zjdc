@@ -3,6 +3,14 @@
 > 状态单一真源（与 `00_base/ledger.json` 并行：ledger 记阶段数字，本文件记事件与裁定）。
 > 每轮一条，倒序。所有数字实测，不估算。
 
+## 2026-12-02 第二十七段 · 90_out 入口页；修 Pages workflow 版本错误
+
+1. 新增 `90_out/index.html`（唯一手写件）：两张卡进「对照阅读」与「判语核对」，页脚列 6 个查证样例；样式照《伤寒杂病论》入口页（纸色／朱色，无外链、无字体下载）。链接逐一核对存在。
+2. **Pages workflow 失败原因**：`actions/upload-pages-artifact@v4`、`actions/deploy-pages@v5` 两个版本号不存在，会在 "Set up job" 阶段直接 Unable to resolve action。改为 **upload-pages-artifact@v3、deploy-pages@v4**；删掉无意义的 `sleep 10`；文件头注明另一个前提——仓库 Pages Source 必须选 "GitHub Actions"，否则 deploy 阶段报 Get Pages site failed。
+3. 只改文件，未触发任何远程执行。
+
+---
+
 ## 2026-12-02 第二十六段 · 单位切分推全十卷 3,845 单位；54 篇打包 P19
 
 脚本加两条切穴规则后跑全十卷：

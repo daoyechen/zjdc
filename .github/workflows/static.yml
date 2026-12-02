@@ -1,5 +1,11 @@
 name: Deploy static content to Pages
 
+# 两个前提，缺一必失败：
+# 1. 仓库 Settings → Pages → Source 必须选 "GitHub Actions"，
+#    否则 deploy-pages 报 "Get Pages site failed / Not Found"。
+# 2. action 版本不能随手往上写：upload-pages-artifact 现行 v3、deploy-pages 现行 v4，
+#    写成 v4 / v5 会在 "Set up job" 阶段直接 Unable to resolve action。
+
 on:
   push:
     branches: ["master"]
@@ -26,14 +32,15 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
+
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v3
         with:
           path: './90_out'
-      - name: Wait for artifact indexing
-        run: sleep 10
+
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4
