@@ -3,6 +3,20 @@
 > 状态单一真源（与 `00_base/ledger.json` 并行：ledger 记阶段数字，本文件记事件与裁定）。
 > 每轮一条，倒序。所有数字实测，不估算。
 
+## 2026-12-02 第二十八段 · Pages 二次修复：artifact 未产出
+
+报错：`No artifacts named "github-pages" were found for this workflow run`，deploy 阶段拿不到产物。
+
+原因：`upload-pages-artifact@v3` 走的是**已停用的 artifact v3 上传后端**，步骤不报错但不产出 `github-pages` 产物；deploy-pages@v4 自然找不到。报错原文也在提示「Ensure artifacts are uploaded with actions/upload-artifact@v4 or later」。
+
+改法：`upload-pages-artifact@v3 → v4`，并显式 `name: github-pages`；deploy-pages 保持 v4。
+
+`Node.js 20 is deprecated` 那几行是**告警不是病因**：GitHub 强制把 Node20 的 action 跑在 Node24 上，不影响产物上传。别去追这个。
+
+若仍失败，下一步看 **Upload artifact 步骤的日志**：成功会打印 `Artifact github-pages has been successfully uploaded`；没有这行就是上传本身没成。
+
+---
+
 ## 2026-12-02 第二十七段 · 90_out 入口页；修 Pages workflow 版本错误
 
 1. 新增 `90_out/index.html`（唯一手写件）：两张卡进「对照阅读」与「判语核对」，页脚列 6 个查证样例；样式照《伤寒杂病论》入口页（纸色／朱色，无外链、无字体下载）。链接逐一核对存在。
