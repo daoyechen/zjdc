@@ -45,10 +45,18 @@ def main():
         idx[(j, u['穴名标准'] or u['锚名'])].append(u)
 
     # 句/段单位：篇级锚命中 + 单位文本含该穴名 -> 中
+    all_names = set(tab)
     text_units = collections.defaultdict(list)
+    list_units = set()
     for x in csv.DictReader(open(a.units, encoding='utf-8-sig')):
-        if x['锚单位'] != 'xue':
-            text_units[x['篇号']].append(x)
+        if x['锚单位'] == 'xue':
+            continue
+        # 穴名列表段（如「九穴心包手厥阴，天池、天泉、曲泽…」）不做锚目标
+        hitn = sum(1 for nm in all_names if nm and nm in x['文本'])
+        if hitn >= 5:
+            list_units.add(x['单位号'])
+            continue
+        text_units[x['篇号']].append(x)
     rows = []
     for line in open(a.notes, encoding='utf-8'):
         n = json.loads(line)
