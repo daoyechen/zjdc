@@ -3,7 +3,7 @@
 | 路径 | 内容 | 生成脚本 |
 |---|---|---|
 | `index.html` | **入口页**：两张卡进阅读页与判语核对，页脚列查证样例 | 手写（唯一手写件，改样式直接改本文件） |
-| `gujia/index.html` | **对照阅读（单栏，手机可读）**：正文为主体，差异内联；对照对象整体切换（夏校本／版本／倪师／原文） | `08_tools/build_diff_view.py` |
+| `gujia/index.html` | **对照阅读（单栏，手机可读）**：正文为主体，差异内联；差异处悬停／点按就地显示「电子本「X」→ 夏校本「Y」」 | `08_tools/build_diff_view.py` |
 | `check/挂接核对.html` | 判语逐条核对（内部对账，不是阅读页） | `08_tools/build_check_view.py` |
 | `sample/*.html` | 过程页：影印样例、结构对照、三源篇目、R03 页锚。**不作为交付**，仅查证用 | 一次性 |
 
@@ -16,7 +16,7 @@ python3 08_tools/build_diff_view.py \
   --m01secs 50_data/52_l1_assembly/zhenjiu/05_夏校本节.json \
   --hh 50_data/52_l1_assembly/zhenjiu/07_人卫本索引.json \
   --ranges 50_data/51_notes/nihai/03_章节视频索引.csv \
-  --r03 01_skeleton/R03页锚表.csv \
+  --r03 01_skeleton/R03页锚表_v2.csv \
   --classes 01_skeleton/大类对照.csv \
   --out 90_out/gujia/index.html
 ```

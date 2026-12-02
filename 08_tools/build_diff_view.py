@@ -37,6 +37,18 @@ def disp(s):
     return s
 
 
+def esc_attr(s):
+    return esc(str(s)).replace('"', "&quot;").replace("\n", " ")
+
+
+KT_TIP = "电子本原有图像字占位符（KT），未臆补"
+
+
+def disp2(s):
+    """disp 之后给 □ 挂上说明。"""
+    return disp(s).replace("□", '<span class="kt" data-tip="' + KT_TIP + '">□</span>')
+
+
 def nt(s):
     s = CC.convert(s or "")
     s = re.sub(r"（[^）]*）|\([^)]*\)|《[^》]*》|〈[^〉]*〉", "", s)
@@ -141,32 +153,45 @@ def map_m01(pian, secs):
 # ---------- 差异渲染 ----------
 def build_segs(a, b):
     sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
-    segs = []
+    segs, tips = [], []
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == "equal":
-            segs.append((i1, i2, "eq", a[i1:i2], ""))
+            segs.append((i1, i2, "eq", a[i1:i2], "")); tips.append("")
         elif tag == "delete":
-            segs.append((i1, i2, "del", a[i1:i2], ""))
+            segs.append((i1, i2, "del", a[i1:i2], "")); tips.append("")
         elif tag == "insert":
-            segs.append((i1, i1, "ins", b[j1:j2], "ins"))
+            segs.append((i1, i1, "ins", b[j1:j2], "ins")); tips.append("")
         else:
             x, y = a[i1:i2], b[j1:j2]
-            kind = "del" if is_formal(x, y) else "alt"
-            segs.append((i1, i2, kind, x, "del"))
-            segs.append((i1, i1, "ins", y, "ins"))
-    return segs
+            form = is_formal(x, y)
+            kind = "del" if form else "alt"
+            t = ("标点异体：电子本「" + x + "」→ 夏校本「" + y + "」" if form
+                 else "电子本「" + x + "」→ 夏校本「" + y + "」")
+            segs.append((i1, i2, kind, x, "del")); tips.append(t)
+            segs.append((i1, i1, "ins", y, "ins")); tips.append(t)
+    for si, (s_, e_, kind, txt, cls) in enumerate(segs):
+        if tips[si] or kind not in ("del", "ins"):
+            continue
+        if kind == "del" and si + 1 < len(segs) and segs[si + 1][2] == "ins" and not tips[si + 1]:
+            t = "电子本「" + txt + "」→ 夏校本「" + segs[si + 1][3] + "」"
+            tips[si] = tips[si + 1] = t
+        elif kind == "del":
+            tips[si] = "电子本「" + txt + "」，夏校本无此"
+        else:
+            tips[si] = "夏校本多出「" + txt + "」"
+    return segs, tips
 
 
 def render(p, m01):
     """按段落切差异段，输出 HTML 段落。返回 (段落html, 实质处数, 形式处数)。"""
     a = re.sub(r"\s+", "", "".join(p["paras"]))
-    plain = [f"<p>{esc(x)}</p>" for x in p["paras"]]
+    plain = [f"<p>{disp2(x)}</p>" for x in p["paras"]]
     if not m01:
         return plain, 0, 0, 0
     b = re.sub(r"\s+", "", "".join(m01["paras"]))
     if not b:
         return plain, 0, 0, 0
-    segs = build_segs(a, b)
+    segs, tips = build_segs(a, b)
     # 段落偏移
     offs, cur = [], 0
     for x in p["paras"]:
@@ -201,10 +226,10 @@ def render(p, m01):
                 continue
             piece = a[lo:hi]
             if kind == "eq":
-                buf.append(disp(piece))
+                buf.append(disp2(piece))
             else:
                 c = "a" if kind == "alt" else "d"
-                buf.append(f'<del class="{c}">{disp(piece)}</del>')
+                buf.append(f'<del class="{c}">{disp2(piece)}</del>')
                 if kind == "alt":
                     n_sub += 1
                 else:
@@ -373,6 +398,14 @@ del.d{border-bottom-style:dotted;background:var(--wbg);color:var(--w)}
 ins{text-decoration:none;border-bottom:1.5px solid var(--ins);background:var(--insbg);color:var(--ins);padding:0 1px;border-radius:2px;font-size:.94em}
 
 ins.f{background:none;color:inherit;border:0;padding:0;font-size:inherit}
+.kt{border-bottom:1px dotted var(--w);cursor:help}
+.hint{display:none;font-size:12.5px;color:var(--dim);line-height:1.8;padding:6px 0 0}
+.hint.on{display:block}
+#tip{position:fixed;z-index:99;left:0;top:0;max-width:300px;padding:6px 10px;border-radius:7px;
+background:#2b2419;color:#f9f4e8;font:13px/1.65 -apple-system,"PingFang SC",sans-serif;letter-spacing:.2px;
+box-shadow:0 6px 20px rgba(0,0,0,.24);opacity:0;transition:opacity .1s;pointer-events:none}
+#tip.on{opacity:1}
+@media(prefers-color-scheme:dark){#tip{background:#efe6d5;color:#221d16}}
 ins.i.b{border-left:2px solid var(--ins);padding:1px 5px;margin:0 1px;border-radius:0 3px 3px 0}
 body.hidef del.d{background:none;color:inherit;border-bottom:0;padding:0;border-radius:0}
 body.hidef ins.f{display:none}
@@ -469,19 +502,14 @@ function draw(){
         : (same?`<span class="ok">与${label}逐字一致</span>`:`<span>异文 · 改字 <b>${nsub}</b> · 增文 <b>${nadd}</b></span>`)}
       ${!merged?`<button class="btn sm${showFormal?' on':''}" id="tfb">标点异体 ${nfor}</button>`:''}
       ${!merged&&(nsub+nadd)?`<button class="btn sm" id="tg">差异清单</button>`:''}
-    </div><div class="dl" id="dl"></div>` : '';
+      <button class="btn sm" id="th" title="怎么看差异">?</button>
+    </div><div class="hint" id="hint">悬停或点按带底色／虚线的字，看该处具体差异。红底＝电子本有而夏校本不同或无；绿底＝夏校本多出；虚线＝标点或异体。</div><div class="dl" id="dl"></div>` : '';
   document.getElementById('main').innerHTML=`
     <h1>${esc(p.t)}</h1>
     <div class="meta"><span>${p.id}</span><span>${esc(p.ty||'')}</span><span>${p.n} 字</span>
       ${p.md?`<span>夏校本：${esc(p.md.t)}</span>`:`<span class="no">夏校本无对应</span>`}
       ${p.hm&&p.hm.mode==='diff'?`<span>人卫本：${esc(p.hm.title)}</span>`:''}${p.v.length?`<span>讲解 ${p.v.length} 段</span>`:''}</div>
     ${sum}<div class="txt ${mode==='pure'?'pure':''}" id="txt">${body}</div>
-    <details class="note"><summary>关于本页与数据</summary>
-      <p>主文本＝电子本（GB18030 转录，底本未著录）；对照＝夏校本（中国中医药出版社 1997，夏魁周校注）。<br>
-      红底删除线＝电子本有、夏校本不同或无；绿底＝夏校本多出。标点与异体默认不显示，点摘要行「标点」打开。<br>
-      「改字」指去掉标点后仍不同的字词；「增文」指夏校本多出的字。「□」是电子本原有的图像字占位符（KT），不臆补。<br>
-      篇级坐标出自排印本切分。清抄本＝國圖善本 18180（十卷，只到目录大类）；民国本＝大中国图书公司本（十二卷）——<b>叶码是编目者估算，与实位可差 20 叶</b>，PDF 页为逐页读图实测（上册 173 条、下册 131 条已定位）。</p>
-    </details>
     <div class="nav2"><button class="btn" ${i<=0?'disabled':''} id="p2">${i>0?'‹ '+esc(M[ALL[i-1]].t):'已是首篇'}</button>
       <button class="btn" ${i>=ALL.length-1?'disabled':''} id="n2">${i<ALL.length-1?esc(M[ALL[i+1]].t)+' ›':'已是末篇'}</button></div>`;
   document.getElementById('p2').onclick=()=>{if(i>0){cur=ALL[i-1];sel.value=cur;draw();scrollTo(0,0)}};
@@ -489,6 +517,8 @@ function draw(){
   const tfb=document.getElementById('tfb');
   if(tfb) tfb.onclick=()=>{
     showFormal=!showFormal;document.body.classList.toggle('hidef',!showFormal);draw();};
+  const th=document.getElementById('th');
+  if(th) th.onclick=()=>{document.getElementById('hint').classList.toggle('on');};
   const tg=document.getElementById('tg');
   if(tg){tg.onclick=()=>{const dl=document.getElementById('dl');dl.classList.toggle('open');
     if(!dl.dataset.built){dl.dataset.built=1;dl.innerHTML=buildDiff();}
@@ -516,6 +546,60 @@ function draw(){
   });
 }
 draw();
+
+// ---- 差异就地提示 ----
+const TIP=document.createElement('div');TIP.id='tip';document.body.appendChild(TIP);
+const canHover=matchMedia('(hover:hover) and (pointer:fine)').matches;
+let tipPinned=false;
+function clip(s,n){s=(s||'').replace(/HT/g,'〔图〕').replace(/[\s\u3000]+/g,'').trim();return s.length>n?s.slice(0,n)+'…':s;}
+function tipOf(el){
+  if(el.dataset.tip)return el.dataset.tip;
+  if(el.classList.contains('kt'))return '电子本原有图像字占位符（KT），未臆补';
+  const tag=el.tagName,txt=clip(el.textContent,26);
+  const pv=el.previousElementSibling,nx=el.nextElementSibling;
+  const formal=el.classList.contains('d')||el.classList.contains('f');
+  if(tag==='DEL'){
+    if(nx&&nx.tagName==='INS')return (formal?'标点异体：':'')+'电子本「'+txt+'」→ 夏校本「'+clip(nx.textContent,26)+'」';
+    return (formal?'标点异体：':'')+'电子本「'+txt+'」，夏校本无此';
+  }
+  if(tag==='INS'){
+    if(pv&&pv.tagName==='DEL')return (formal?'标点异体：':'')+'电子本「'+clip(pv.textContent,26)+'」→ 夏校本「'+txt+'」';
+    return '夏校本多出「'+txt+'」';
+  }
+  return '';
+}
+function showTip(el,x,y){
+  const t=tipOf(el);if(!t)return;
+  TIP.textContent=t;
+  const r=el.getBoundingClientRect();
+  TIP.classList.add('on');
+  const tw=TIP.offsetWidth,th=TIP.offsetHeight;
+  let left=Math.min(Math.max(8,x-tw/2),innerWidth-tw-8);
+  let top=y-th-12;
+  if(top<8)top=(r.bottom||y)+16;
+  TIP.style.left=left+'px';TIP.style.top=top+'px';
+}
+function hideTip(){TIP.classList.remove('on');tipPinned=false;}
+if(canHover){
+  document.addEventListener('mouseover',e=>{
+    const el=e.target.closest('del,ins,.kt');if(el)showTip(el,e.clientX,e.clientY);
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!TIP.classList.contains('on'))return;
+    const el=e.target.closest('del,ins,.kt');
+    if(el)showTip(el,e.clientX,e.clientY);else TIP.classList.remove('on');
+  });
+  document.addEventListener('mouseout',e=>{
+    if(e.target.closest('del,ins,.kt'))TIP.classList.remove('on');
+  });
+}else{
+  document.addEventListener('pointerdown',e=>{
+    const el=e.target.closest('del,ins,.kt');
+    if(el){tipPinned=true;showTip(el,e.clientX,e.clientY);}
+    else if(tipPinned)hideTip();
+  },true);
+}
+addEventListener('scroll',()=>{if(!canHover)TIP.classList.remove('on')},{passive:true});
 </script></body></html>"""
 
 if __name__ == "__main__":
