@@ -21,11 +21,15 @@ JING_ALIAS = {
 
 
 def load_units(path):
-    """经 → [(穴名, 正文写法)]，按经内序。"""
-    out = {}
+    """经 → [(穴名, 正文写法)]，按经内序；另返回 (经,正文写法)→标准名。"""
+    out, alias, g = {}, {}, {}
     for r in csv.DictReader(open(path, encoding='utf-8-sig')):
-        out.setdefault(r['经'], []).append((r['穴名'], r['正文写法'] or r['穴名']))
-    return out
+        form = r['正文写法'] or r['穴名']
+        out.setdefault(r['经'], []).append((r['穴名'], form))
+        alias[(r['经'], form)] = r['穴名']
+        g.setdefault(form, set()).add(r['穴名'])
+    gmap = {k: next(iter(v)) for k, v in g.items() if len(v) == 1}
+    return out, alias, gmap
 
 
 def jing_of_title(title):
@@ -34,6 +38,8 @@ def jing_of_title(title):
 
 
 XUE_PAT = re.compile(r'([\u4e00-\u9fa5]{2,3})\s+在')
+XUE_ALIAS = {'阳陵': '阳陵泉', '通谷': '足通谷', '临泣': '足临泣', '窍阴': '足窍阴', '三里': ''}
+XUE_PAT2 = re.compile(r'([\u4e00-\u9fa5]{2,3})(（[^）]{0,10}）)?：')
 
 
 def clean_xue(raw, names):
@@ -80,7 +86,7 @@ def main():
 
     sk = {r['篇号']: r for r in csv.DictReader(open(a.skeleton, encoding='utf-8-sig'))}
     txt = {x['pid']: x for x in json.load(open(a.text, encoding='utf-8'))['pian']}
-    xue_tab = load_units(a.xue)
+    xue_tab, alias, gmap = load_units(a.xue)
 
     rows = []
     stat = {}
@@ -104,30 +110,49 @@ def main():
             for m in XUE_PAT.finditer(full):
                 nm, skip = clean_xue(m.group(1), all_names)
                 ms.append((m.start() + skip, nm))
+            if len(ms) < 3:
+                ms = []
+                for m in XUE_PAT2.finditer(full):
+                    nm, skip = clean_xue(m.group(1), all_names)
+                    if nm in all_names:
+                        ms.append((m.start() + skip, nm))
             got = None
             if len(ms) >= 3 and all(ms[i][0] < ms[i + 1][0] for i in range(len(ms) - 1)):
                 got = []
                 for k, (pos, nm) in enumerate(ms):
+                    start = 0 if k == 0 else pos  # 篇首引文并入第一条，不丢字
                     end = ms[k + 1][0] if k + 1 < len(ms) else len(full)
-                    seg = full[pos:end].strip()
-                    if k == len(ms) - 1 and seg.endswith(jing):
-                        seg = seg[:-len(jing)].strip()
+                    seg = full[start:end]
+                    if k == len(ms) - 1 and seg.rstrip().endswith(jing):
+                        seg = seg.rstrip()[:-len(jing)]
                     got.append((nm, seg))
             if got:
                 for k, (xue, seg) in enumerate(got, 1):
+                    std = alias.get((jing, xue)) or gmap.get(xue, '') or XUE_ALIAS.get(xue, '')
                     rows.append(dict(单位号=f'{jn}-P{meta["seq"]:02d}-x{k:02d}', 卷=meta['juan'],
                                      篇号=pid, 篇题=meta['title'], 锚单位='xue', 篇内序=k,
-                                     锚名=xue, 文本=seg, 字数=len(seg),
+                                     锚名=xue, 穴名标准=std, 文本=seg, 字数=len(seg),
                                      条界来源='穴名切分（正文「穴名＋在」形式定位，穴名表校验）', 置信='穴名命中'))
                 stat['xue'] = stat.get('xue', 0) + len(got)
                 continue
-            # 退化为段
+            # 退：段少而长（歌赋体）按句切，否则按段
+            if meta['para_count'] <= 2 and meta['char_count'] > 100:
+                k = 0
+                for para in meta['paras']:
+                    for seg in [x for x in SEP.split(para) if x.strip()]:
+                        k += 1
+                        rows.append(dict(单位号=f'{jn}-P{meta["seq"]:02d}-j{k:02d}', 卷=meta['juan'],
+                                         篇号=pid, 篇题=meta['title'], 锚单位='ju', 篇内序=k,
+                                         锚名='', 穴名标准='', 文本=seg, 字数=len(seg),
+                                         条界来源='穴名未命中，按句读切分（待核）', 置信='退化→句'))
+                stat['退化→句'] = stat.get('退化→句', 0) + 1
+                continue
             for k, seg in enumerate(meta['paras'], 1):
                 rows.append(dict(单位号=f'{jn}-P{meta["seq"]:02d}-d{k:02d}', 卷=meta['juan'],
                                  篇号=pid, 篇题=meta['title'], 锚单位='duan', 篇内序=k,
-                                 锚名='', 文本=seg, 字数=len(seg),
-                                 条界来源='穴名未全命中，退化为电子本自然段', 置信='退化'))
-            stat['退化'] = stat.get('退化', 0) + 1
+                                 锚名='', 穴名标准='', 文本=seg, 字数=len(seg),
+                                 条界来源='穴名未命中，按电子本自然段', 置信='退化→段'))
+            stat['退化→段'] = stat.get('退化→段', 0) + 1
             continue
 
         if unit == 'ju':
@@ -137,7 +162,7 @@ def main():
                     k += 1
                     rows.append(dict(单位号=f'{jn}-P{meta["seq"]:02d}-j{k:02d}', 卷=meta['juan'],
                                      篇号=pid, 篇题=meta['title'], 锚单位='ju', 篇内序=k,
-                                     锚名='', 文本=seg.strip(), 字数=len(seg.strip()),
+                                     锚名='', 穴名标准='', 文本=seg, 字数=len(seg),
                                      条界来源='句读切分（。！？为界）', 置信='句界'))
             stat['ju'] = stat.get('ju', 0) + k
             continue
@@ -145,13 +170,13 @@ def main():
         for k, seg in enumerate(meta['paras'], 1):
             rows.append(dict(单位号=f'{jn}-P{meta["seq"]:02d}-d{k:02d}', 卷=meta['juan'],
                              篇号=pid, 篇题=meta['title'], 锚单位='duan', 篇内序=k,
-                             锚名='', 文本=seg, 字数=len(seg),
+                             锚名='', 穴名标准='', 文本=seg, 字数=len(seg),
                              条界来源='电子本自然段（排印本切分）', 置信='段界'))
         stat['duan'] = stat.get('duan', 0) + len(meta['paras'])
 
     with open(a.out, 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.DictWriter(f, fieldnames=['单位号', '卷', '篇号', '篇题', '锚单位', '篇内序',
-                                          '锚名', '文本', '字数', '条界来源', '置信'])
+                                          '锚名', '穴名标准', '文本', '字数', '条界来源', '置信'])
         w.writeheader()
         w.writerows(rows)
 
