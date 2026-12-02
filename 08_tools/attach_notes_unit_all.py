@@ -44,7 +44,31 @@ def main():
         j = pian_jing.get(u['篇号'], '')
         idx[(j, u['穴名标准'] or u['锚名'])].append(u)
 
+    # 句/段单位：篇级锚命中 + 单位文本含该穴名 -> 中
+    text_units = collections.defaultdict(list)
+    for x in csv.DictReader(open(a.units, encoding='utf-8-sig')):
+        if x['锚单位'] != 'xue':
+            text_units[x['篇号']].append(x)
     rows = []
+    for line in open(a.notes, encoding='utf-8'):
+        n = json.loads(line)
+        q = n.get('quote', '')
+        names = [(x.get('name'), x.get('jing')) for x in (n.get('xue') or [])]
+        if not names:
+            continue
+        for pid in (n.get('pian_ids') or []):
+            for u in text_units.get(pid, []):
+                hit = [nm for nm, _ in names if nm and nm in u['文本']]
+                if not hit:
+                    continue
+                # 同一篇内该穴出现在过多单位 -> 太泛，不挂
+                same = sum(1 for v in text_units.get(pid, []) if hit[0] in v['文本'])
+                if same > 2:
+                    continue
+                rows.append(dict(note_id=n['note_id'], unit_id=u['单位号'], 穴名=hit[0],
+                                 经='', 卷=u['卷'], 篇题=u['篇题'],
+                                 匹配依据=f'篇级锚＋单位内穴名命中（{u["锚单位"]}，同篇 {same} 处）', 置信='低',
+                                 引文=q[:40], 出处=n['src'].get('url', '')))
     for line in open(a.notes, encoding='utf-8'):
         n = json.loads(line)
         q = n.get('quote', '')
@@ -58,6 +82,7 @@ def main():
                                  经=jing, 篇题=u['篇题'], 卷=u['卷'],
                                  匹配依据='穴名＋经双匹配（判语自带 xue 字段）', 置信='高',
                                  引文=q[:40], 出处=n['src'].get('url', '')))
+    # 句/段单位已在上方并入 rows
     # 同 (note, unit) 只留一行
     seen, uniq = set(), []
     for r in rows:
