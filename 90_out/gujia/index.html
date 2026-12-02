@@ -37,6 +37,18 @@ ins{text-decoration:none;border-bottom:1.5px solid var(--ins);background:var(--i
 
 ins.f{background:none;color:inherit;border:0;padding:0;font-size:inherit}
 .kt{border-bottom:1px dotted var(--w);cursor:help}
+.vw{position:relative;margin-left:auto;display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;background:var(--paper);flex:none}
+.vpl{display:flex;align-items:center;gap:5px;padding:3px 9px;text-decoration:none;color:var(--acc);font-size:12px;font-weight:600}
+.vpl:hover{background:var(--wbg);border-radius:7px 0 0 7px}
+.vdr{border:0;border-left:1px solid var(--line);background:transparent;color:var(--dim);padding:0 7px;cursor:pointer;font-size:10px;line-height:1}
+.vdr:hover{background:var(--wbg);border-radius:0 7px 7px 0}
+.vmenu{display:none;position:absolute;right:0;top:calc(100% + 5px);z-index:30;min-width:220px;background:var(--paper);
+border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:4px}
+.vmenu.on{display:block}
+.vmenu a{display:flex;justify-content:space-between;gap:10px;padding:7px 9px;border-radius:6px;text-decoration:none;color:var(--ink);font-size:12.5px}
+.vmenu a:hover{background:var(--wbg)}
+.vmenu em{font-style:normal;color:var(--dim);font-size:11.5px}
+.vstand{display:flex;justify-content:flex-end;margin:2px 0 10px}
 .hint{display:none;font-size:12.5px;color:var(--dim);line-height:1.8;padding:6px 0 0}
 .hint.on{display:block}
 #tip{position:fixed;z-index:99;left:0;top:0;max-width:300px;padding:6px 10px;border-radius:7px;
@@ -88,7 +100,6 @@ header{padding:7px 10px 8px}select{font-size:12.5px;padding:6px 6px}.seg .btn{pa
     <button class="btn on" data-m="m01" title="正文内联标出与夏校本的差异">夏校本</button>
     <button class="btn" data-m="hh" title="正文内联标出与人卫本的差异">人卫本</button>
     <button class="btn" data-m="ver" title="版本坐标">版本</button>
-    <button class="btn" data-m="v" title="倪海厦《人纪》讲解区间">倪师</button>
     <button class="btn" data-m="pure" title="隐去差异标记">原文</button>
   </div>
 </div>
@@ -107,6 +118,20 @@ document.body.classList.add('hidef');
 document.querySelectorAll('#mode .btn').forEach(b=>b.onclick=()=>{
   mode=b.dataset.m;document.querySelectorAll('#mode .btn').forEach(x=>x.classList.toggle('on',x===b));draw();
 });
+function vidWidget(p){
+  const vs=(p.v||[]).slice().sort((a,b)=>a[0]-b[0]);
+  if(!vs.length)return '';
+  const url=v=>`https://www.bilibili.com/video/${v[1]}?t=${v[5]}`;
+  const lb=v=>`针${String(v[0]).padStart(2,'0')} ${v[2]}–${v[3]}`;
+  const f=vs[0],n=vs.length;
+  return `<div class="vw">
+    <a class="vpl" href="${url(f)}" target="_blank" rel="noopener" title="倪师 ${lb(f)} · ${f[4]} 条判语">
+      <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" fill="currentColor"/></svg><span>针${String(f[0]).padStart(2,'0')}</span></a>
+    ${n>1?`<button class="vdr" id="vdr" title="共 ${n} 个视频">▾</button>
+    <div class="vmenu" id="vmenu">${vs.map(v=>`<a href="${url(v)}" target="_blank" rel="noopener"><span>${lb(v)}</span><em>${v[4]} 条</em></a>`).join('')}</div>`:''}
+  </div>`;
+}
+
 function draw(){
   const p=M[cur];const i=ALL.indexOf(cur);
   let body='';
@@ -124,9 +149,7 @@ function draw(){
     <div class="card"><h4>说明</h4><div style="font-size:13.5px;color:var(--dim);line-height:1.85">
       篇级坐标出自排印本切分。清抄本＝國圖善本 18180（十卷，只到目录大类）；民国本＝大中国图书公司本（十二卷）——<b>叶码是编目者估算，与实位可差 20 叶</b>，PDF 页为逐页读图实测（上册 173 条、下册 131 条已定位）。</div></div>`;
   }else{
-    body=p.v.length?p.v.map(v=>`<a class="vid" href="https://www.bilibili.com/video/${v[1]}?t=${v[5]}" target="_blank" rel="noopener">
-      <span><b>针${String(v[0]).padStart(2,'0')}</b> ${v[2]}–${v[3]}</span><em>${v[4]} 条判语 ›</em></a>`).join('')
-      :'<div class="card" style="color:var(--dim);font-size:13.5px">本版未见对应讲解。</div>';
+    body=(p.h||[]).join('')||'';
   }
   const isHH = mode==='hh';
   const md = isHH ? p.hm : p.md;
@@ -141,12 +164,14 @@ function draw(){
       ${!merged?`<button class="btn sm${showFormal?' on':''}" id="tfb">标点异体 ${nfor}</button>`:''}
       ${!merged&&(nsub+nadd)?`<button class="btn sm" id="tg">差异清单</button>`:''}
       <button class="btn sm" id="th" title="怎么看差异">?</button>
+      ${vidWidget(p)}
     </div><div class="hint" id="hint">悬停或点按带底色／虚线的字，看该处具体差异。红底＝电子本有而夏校本不同或无；绿底＝夏校本多出；虚线＝标点或异体。</div><div class="dl" id="dl"></div>` : '';
   document.getElementById('main').innerHTML=`
     <h1>${esc(p.t)}</h1>
     <div class="meta"><span>${p.id}</span><span>${esc(p.ty||'')}</span><span>${p.n} 字</span>
       ${p.md?`<span>夏校本：${esc(p.md.t)}</span>`:`<span class="no">夏校本无对应</span>`}
-      ${p.hm&&p.hm.mode==='diff'?`<span>人卫本：${esc(p.hm.title)}</span>`:''}${p.v.length?`<span>讲解 ${p.v.length} 段</span>`:''}</div>
+      ${p.hm&&p.hm.mode==='diff'?`<span>人卫本：${esc(p.hm.title)}</span>`:''}</div>
+    ${sum||!p.v.length?'':`<div class="vstand">${vidWidget(p)}</div>`}
     ${sum}<div class="txt ${mode==='pure'?'pure':''}" id="txt">${body}</div>
     <div class="nav2"><button class="btn" ${i<=0?'disabled':''} id="p2">${i>0?'‹ '+esc(M[ALL[i-1]].t):'已是首篇'}</button>
       <button class="btn" ${i>=ALL.length-1?'disabled':''} id="n2">${i<ALL.length-1?esc(M[ALL[i+1]].t)+' ›':'已是末篇'}</button></div>`;
@@ -155,6 +180,8 @@ function draw(){
   const tfb=document.getElementById('tfb');
   if(tfb) tfb.onclick=()=>{
     showFormal=!showFormal;document.body.classList.toggle('hidef',!showFormal);draw();};
+  const vdr=document.getElementById('vdr');
+  if(vdr) vdr.onclick=e=>{e.stopPropagation();document.getElementById('vmenu').classList.toggle('on');};
   const th=document.getElementById('th');
   if(th) th.onclick=()=>{document.getElementById('hint').classList.toggle('on');};
   const tg=document.getElementById('tg');
@@ -238,4 +265,7 @@ if(canHover){
   },true);
 }
 addEventListener('scroll',()=>{if(!canHover)TIP.classList.remove('on')},{passive:true});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.vw'))document.querySelectorAll('.vmenu.on').forEach(x=>x.classList.remove('on'));
+});
 </script></body></html>
