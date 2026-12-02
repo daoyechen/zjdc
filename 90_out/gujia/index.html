@@ -119,16 +119,19 @@ document.querySelectorAll('#mode .btn').forEach(b=>b.onclick=()=>{
   mode=b.dataset.m;document.querySelectorAll('#mode .btn').forEach(x=>x.classList.toggle('on',x===b));draw();
 });
 function vidWidget(p){
+  // 粗锚：该篇在该集判语 >3 条视为整集讲此篇，不给时间戳；<=3 条才定位到秒
   const vs=(p.v||[]).slice().sort((a,b)=>a[0]-b[0]);
   if(!vs.length)return '';
-  const url=v=>`https://www.bilibili.com/video/${v[1]}?t=${v[5]}`;
-  const lb=v=>`针${String(v[0]).padStart(2,'0')} ${v[2]}–${v[3]}`;
+  const timed=v=>v[4]<=3;
+  const url=v=>timed(v)?`https://www.bilibili.com/video/${v[1]}?t=${v[5]}`:`https://www.bilibili.com/video/${v[1]}`;
+  const tag=v=>`针${String(v[0]).padStart(2,'0')}`;
+  const lb=v=>timed(v)?`${tag(v)} ${v[2]}`:`${tag(v)} 整集`;
   const f=vs[0],n=vs.length;
   return `<div class="vw">
-    <a class="vpl" href="${url(f)}" target="_blank" rel="noopener" title="倪师 ${lb(f)} · ${f[4]} 条判语">
-      <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" fill="currentColor"/></svg><span>针${String(f[0]).padStart(2,'0')}</span></a>
+    <a class="vpl" href="${url(f)}" target="_blank" rel="noopener" title="倪师 ${tag(f)}${timed(f)?' '+f[2]:'（整集）'} · ${f[4]} 条判语">
+      <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 2l7 4-7 4z" fill="currentColor"/></svg><span>${tag(f)}</span></a>
     ${n>1?`<button class="vdr" id="vdr" title="共 ${n} 个视频">▾</button>
-    <div class="vmenu" id="vmenu">${vs.map(v=>`<a href="${url(v)}" target="_blank" rel="noopener"><span>${lb(v)}</span><em>${v[4]} 条</em></a>`).join('')}</div>`:''}
+    <div class="vmenu" id="vmenu">${vs.map(v=>`<a href="${url(v)}" target="_blank" rel="noopener"><span>${lb(v)}</span><em>${v[2].slice(0,5)}–${v[3].slice(0,5)} · ${v[4]} 条</em></a>`).join('')}</div>`:''}
   </div>`;
 }
 
